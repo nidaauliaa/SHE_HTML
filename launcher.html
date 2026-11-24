@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="id">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>SHE - Apps</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/theme.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+
+<body>
+    <div class="wrap">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+            <h2>Apps</h2>
+            <div id="adm"></div>
+        </div>
+        <div class="apps" id="apps"></div>
+    </div>
+    <script src="js/data.js"></script>
+    <script src="js/store.js"></script>
+    <script>guard(); topbar('SHE New Armada', false); const db = load(); if (isAdmin()) adm.innerHTML = `<button class="btn g s" onclick="document.body.classList.toggle('manage')">Kelola / Hapus</button> <button class="btn g s" onclick="if(confirm('Reset semua data demo?'))resetDemo()">Reset demo</button>`;
+        const tile = (on, ic, style, n, x = '') => `<div class="app" onclick="${on}">${x}<div class="ic" style="${style}">${ic}</div>${n}</div>`;
+        let h = tile("location.href='pages/apar.html'", moduleIcon('fa-fire-extinguisher'), 'background:linear-gradient(135deg,#d64545,#f08a8a);color:#fff', 'APAR / FireCheck') + tile("location.href='pages/patrol5r.html'", moduleIcon('fa-broom'), 'background:linear-gradient(135deg,#1e5bd8,#6aa0ff);color:#fff', 'Patrol 5R & K3');
+        if (isAdmin()) h += tile("location.href='pages/users.html'", moduleIcon('fa-users'), 'background:linear-gradient(135deg,#64748b,#94a3b8);color:#fff', 'Manajemen User');
+        db.forms.forEach(f => h += tile(`location.href='pages/module.html?id=${f.id}'`, moduleIcon(f.icon), `background:linear-gradient(135deg,${f.color},${f.color}aa);color:#fff`, esc(f.name), `<span class="x" onclick="event.stopPropagation();del('${f.id}')">×</span>`));
+        if (isAdmin()) h += tile("location.href='pages/form-builder.html'", moduleIcon('fa-plus'), 'background:#e8eefb;color:#1e5bd8', 'Modul Baru'); apps.innerHTML = h;
+        function del(id) { const f = db.forms.find(x => x.id === id); if (!confirm(`Hapus modul "${f.name}" beserta dashboard & semua datanya?`)) return; db.forms = db.forms.filter(x => x.id !== id); db.inspections = db.inspections.filter(x => x.formId !== id); save(db); location.reload() }</script>
+</body>
+
+</html>
