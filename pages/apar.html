@@ -459,8 +459,18 @@
 
         /* ---------- export Excel (.xlsx asli, pakai js/xlsx-lite.js) ---------- */
         function exportX(name, head, rows) {
-          if (typeof XL === 'undefined') return toast('xlsx-lite.js belum dimuat', 'err');
-          XL.download(name + '.xlsx', [{ name: 'Data', rows: [head.map(h => ({ v: h, s: 1 })), ...rows] }]);
+          if (typeof XL === 'undefined' || typeof XL.Sheet !== 'function' || typeof XL.download !== 'function') return toast('xlsx-lite.js belum dimuat', 'err');
+          const sheet = XL.Sheet('Data', { fit: 'width' });
+          const headerStyle = { font: { b: 1 }, fill: 'DCE6F1', al: { h: 'center', v: 'center', wrap: true }, bd: { l: 'thin', r: 'thin', t: 'thin', b: 'thin' } };
+          const cellStyle = { al: { v: 'top', wrap: true }, bd: { l: 'thin', r: 'thin', t: 'thin', b: 'thin' } };
+          head.forEach((label, col) => {
+            sheet.set(0, col, label, headerStyle);
+            let width = String(label).length;
+            rows.forEach(row => { width = Math.max(width, String(row[col] ?? '').length); });
+            sheet.colW(col, Math.min(40, Math.max(12, width + 2)));
+          });
+          rows.forEach((row, rowIndex) => head.forEach((_, col) => sheet.set(rowIndex + 1, col, row[col] ?? '', cellStyle)));
+          XL.download(name + '.xlsx', { sheets: [sheet] });
         }
 
         /* ---------- modal & dialog ---------- */
