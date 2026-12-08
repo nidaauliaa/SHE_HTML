@@ -5,9 +5,29 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title>Modul SHE</title>
+    <link rel="icon" type="image/svg+xml" href="../assets/she-logo.svg">
     <link rel="stylesheet" href="../css/style.css">
     <link rel="stylesheet" href="../css/layout.css">
     <link rel="stylesheet" href="../css/theme.css">
+    <style>
+        .module-dashboard-charts {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 12px;
+        }
+
+        .module-dashboard-charts > .card {
+            min-width: 0;
+        }
+
+        @media (max-width: 900px) {
+            .module-dashboard-charts {
+                grid-template-columns: minmax(0, 1fr);
+            }
+        }
+    </style>
+    <script src="../js/storage.js"></script>
+    <script src="../js/theme.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 </head>
 
@@ -17,62 +37,220 @@
         <div id="v"></div>
     </div>
     <script src="../js/data.js"></script>
+    <script src="../js/auth.js"></script>
+    <script src="../js/permissions.js"></script>
     <script src="../js/store.js"></script>
     <script src="../js/ui.js"></script>
+    <script src="../js/xlsx-lite.js"></script>
     <script>
-        guard(); let db = load(); const qs = new URLSearchParams(location.search), F = db.forms.find(f => f.id === qs.get('id'));
-        if (!F) location.href = '../launcher.html'; topbar(moduleIcon(F.icon) + ' ' + F.name, true);
-        let tab = 'dash', month = '', dept = DEPTS[0], fl = { from: '', to: '', dept: '', bag: '' }, Q = flat(F.tree);
-        const T = { dash: 'Dashboard', new: 'Inspeksi Baru', hist: 'Riwayat', find: 'Temuan', form: 'Kelola Form' }, ng = F.scale === 'ng', K = ng ? 100 : 1;
-        const L0 = () => db.inspections.filter(x => x.formId === F.id), months = () => [...new Set(L0().map(x => x.date.slice(0, 7)))].sort();
+        if (!guard()) throw new Error('Akses ditolak');
+        let db = load();
+        const qs = new URLSearchParams(location.search), requestedForm = findCustomModule(db, qs.get('id'));
+        const canOpenForm = !!requestedForm && requestedForm.active !== false && canAccessModule(me(), requestedForm.id, db);
+        if (!canOpenForm) {
+            alert(requestedForm && requestedForm.active !== false ? 'Akses ditolak.' : 'Modul tidak ditemukan atau telah diarsipkan.');
+            location.replace('../launcher.html');
+        }
+        const F = canOpenForm ? requestedForm : { id: '', name: 'Modul tidak tersedia', icon: 'fa-circle-question', color: '#64748b', scale: '5', threshold: 3, tree: [] };
+        topbar(`<i class="fa-solid ${moduleIconClass(F.icon)}"></i> ${esc(F.name)}`, true);
+        let tab = 'dash', month = '', dept = getDepts(db)[0], picAreaDepartment = '', fl = { from: '', to: '', dept: '', bag: '' }, Q = flat(F.tree);
+        const T = { dash: 'Dashboard', new: 'Inspeksi Baru', hist: 'Riwayat', find: 'Temuan', pic: 'PIC Area', form: 'Kelola Form' }, ng = F.scale === 'ng', K = ng ? 100 : 1;
+        const areas = () => getAreas(db), departments = () => getDepts(db);
+        const L0 = () => db.inspections.filter(x => x.formId === F.id && canViewData(me(), x, F.id, db)), months = () => [...new Set(L0().map(x => x.date.slice(0, 7)))].sort();
         const POIN = () => [...new Set(Q.map(i => i.path[0] || 'Umum'))], clone = o => JSON.parse(JSON.stringify(o));
         const cc = v => 'c' + Math.max(1, Math.min(5, Math.round(v))), cell = z => z == null ? '-' : ng ? Math.round(z) + '%' : z.toFixed(1);
         const chipOv = o => o == null ? '-' : ng ? `<span class="chip">${Math.round(o * 100)}%</span>` : `<span class="chip ${cc(o)}">${o.toFixed(1)} · ${kat(o)}</span>`;
-        function go(t) { if (t === 'form' && !isAdmin()) t = 'dash'; tab = t; tabs.innerHTML = Object.keys(T).filter(k => k !== 'form' || isAdmin()).map(k => `<button class="${k === t ? 'on' : ''}" onclick="go('${k}')">${T[k]}</button>`).join('') + (isAdmin() ? `<button class="btn r s" style="margin:4px 4px 4px 12px" onclick="delForm()">Hapus modul</button>` : ''); ({ dash, new: nf, hist, find, form: kform })[t]() }
+        function moduleExportRecords() {
+            return L0().filter(x => !month || x.date.slice(0, 7) === month)
+                .map(x => ({ ...x, s: calcG(F, x.answers || {}) }))
+                .sort((a, b) => b.date.localeCompare(a.date));
+        }
+        function moduleExportExcel() {
+            const records = moduleExportRecords();
+            if (!records.length) return alert('Tidak ada data inspeksi untuk periode ini.');
+            if (typeof XL === 'undefined') return alert('Fitur Excel tidak tersedia karena komponen ekspor gagal dimuat.');
+            const head = { font: { b: 1, color: 'FFFFFF' }, fill: '315B9D', al: { h: 'center', v: 'center', wrap: 1 } },
+                border = { l: 'thin', r: 'thin', t: 'thin', b: 'thin' },
+                sheet = (name, headers) => {
+                    const sh = XL.Sheet(name, { fit: 'width' });
+                    headers.forEach((value, i) => { sh.set(0, i, value, { ...head, bd: border }); sh.colW(i, i === 0 ? 14 : 22) });
+                    return sh;
+                },
+                inspections = sheet('Inspeksi', ['Tanggal', 'Departemen', 'Area', 'Inspektur', ...POIN(), 'Nilai Akhir', 'Jumlah Temuan']),
+                answers = sheet('Jawaban', ['Tanggal', 'Departemen', 'Area', 'Inspektur', 'Poin', 'Pernyataan', 'Hasil']),
+                findings = sheet('Temuan', ['Tanggal', 'Departemen', 'Area', 'Inspektur', 'Poin', 'Temuan', 'Keterangan', 'Perbaikan', 'PIC', 'Jatuh Tempo', 'Status', 'Foto']);
+            let answerRow = 1, findingRow = 1;
+            records.forEach((record, row) => {
+                const area = AR(record.bag), scores = calcG(F, record.answers || {});
+                const values = [record.date, area.d, area.b, record.by, ...POIN().map(point => scores.groups[point] == null ? '-' : scores.groups[point] * K), scores.overall == null ? '-' : scores.overall * K, (record.tm || []).length];
+                values.forEach((value, column) => inspections.set(row + 1, column, value, { bd: border }));
+                Q.forEach(question => {
+                    const value = (record.answers || {})[question.id];
+                    if (value == null) return;
+                    const result = ng ? (value === 'G' ? 'Good' : value === 'NG' ? 'Not Good' : String(value)) : value;
+                    [record.date, area.d, area.b, record.by, question.path.join(' › ') || 'Umum', question.t, result]
+                        .forEach((item, column) => answers.set(answerRow, column, item, { bd: border }));
+                    answerRow++;
+                });
+                (record.tm || []).forEach(finding => {
+                    [record.date, area.d, area.b, record.by, finding.r, finding.q, finding.ket, finding.perb, finding.pic, finding.due, FINDING_STATUS_LABEL[finding.status] || finding.status, tmPhotos(finding).length]
+                        .forEach((item, column) => findings.set(findingRow, column, item || '', { bd: border }));
+                    findingRow++;
+                });
+            });
+            XL.download(`${F.name.replace(/[\\/:*?"<>|]/g, '-')} - ${month || 'Semua Periode'}.xlsx`, { sheets: [inspections, answers, findings] });
+        }
+        function moduleExportPdf() {
+            const records = moduleExportRecords();
+            if (!records.length) return alert('Tidak ada data inspeksi untuk periode ini.');
+            const printWindow = window.open('', '_blank');
+            if (!printWindow) return alert('Jendela PDF diblokir browser. Izinkan pop-up untuk mengunduh PDF.');
+            const escCell = value => esc(value == null || value === '' ? '-' : value),
+                scoreHeaders = POIN().map(point => `<th>${escCell(point)}</th>`).join(''),
+                inspectionRows = records.map(record => {
+                    const area = AR(record.bag), scores = calcG(F, record.answers || {});
+                    return `<tr><td>${escCell(record.date)}</td><td>${escCell(area.d)}</td><td>${escCell(area.b)}</td><td>${escCell(record.by)}</td>${POIN().map(point => `<td>${scores.groups[point] == null ? '-' : escCell(cell(scores.groups[point] * K))}</td>`).join('')}<td>${escCell(cell(scores.overall == null ? null : scores.overall * K))}</td><td>${(record.tm || []).length}</td></tr>`;
+                }).join(''),
+                findingRows = records.flatMap(record => (record.tm || []).map(finding => {
+                    const area = AR(record.bag),
+                        photos = [...tmPhotos(finding), ...tmUpdatePhotos(finding)].map(src => `<img src="${esc(src)}" alt="Foto temuan">`).join('');
+                    return `<tr><td>${escCell(record.date)}</td><td>${escCell(area.d)} / ${escCell(area.b)}</td><td>${escCell(finding.r)}</td><td>${escCell(finding.q)}</td><td>${escCell(finding.ket)}</td><td>${escCell(finding.perb)}</td><td>${escCell(finding.pic)}</td><td>${escCell(finding.due)}</td><td>${escCell(FINDING_STATUS_LABEL[finding.status] || finding.status)}</td><td class="photos">${photos || '-'}</td></tr>`;
+                })).join(''),
+                title = esc(F.name), period = esc(month ? ML(month) : 'Semua periode');
+            printWindow.document.open();
+            printWindow.document.write(`<!doctype html><html lang="id"><head><meta charset="utf-8"><title>${title} - ${period}</title><style>
+                body{font:12px Arial,sans-serif;color:#1f2937;margin:24px}h1{font-size:20px;margin:0 0 6px}h2{font-size:15px;margin:24px 0 8px}.meta{color:#64748b;margin:0 0 18px}
+                table{width:100%;border-collapse:collapse;margin-bottom:16px}th,td{border:1px solid #cbd5e1;padding:6px;text-align:left;vertical-align:top}th{background:#eaf1ff}tr{break-inside:avoid}.photos img{max-width:90px;max-height:70px;object-fit:contain;margin:2px}
+                @page{size:landscape;margin:12mm}@media print{body{margin:0}}
+            </style></head><body><h1>${title}</h1><p class="meta">Laporan inspeksi · Periode ${period} · ${records.length} inspeksi</p>
+            <h2>Ringkasan Nilai Inspeksi</h2><table><thead><tr><th>Tanggal</th><th>Departemen</th><th>Area</th><th>Inspektur</th>${scoreHeaders}<th>Nilai Akhir</th><th>Temuan</th></tr></thead><tbody>${inspectionRows}</tbody></table>
+            <h2>Detail Temuan &amp; Follow-up</h2><table><thead><tr><th>Tanggal</th><th>Area</th><th>Poin</th><th>Pernyataan</th><th>Keterangan</th><th>Perbaikan</th><th>PIC</th><th>Jatuh Tempo</th><th>Status</th><th>Foto</th></tr></thead><tbody>${findingRows || `<tr><td colspan="10">Tidak ada temuan pada periode ini.</td></tr>`}</tbody></table></body></html>`);
+            printWindow.document.close();
+            const printWhenReady = () => {
+                const images = [...printWindow.document.images];
+                Promise.all(images.map(image => image.complete ? Promise.resolve() : new Promise(resolve => {
+                    image.onload = image.onerror = resolve;
+                }))).then(() => {
+                    if (printWindow.closed) return;
+                    printWindow.focus();
+                    printWindow.print();
+                });
+            };
+            if (printWindow.document.readyState === 'complete') printWhenReady();
+            else printWindow.addEventListener('load', printWhenReady, { once: true });
+        }
+        function go(t) { if (!canOpenForm) return; if (t === 'new' && !canManageModule(me(), F.id, db)) { alert('Akses ditolak'); t = 'dash' } if (['form', 'pic'].includes(t) && !isAdmin()) { alert('Akses ditolak'); t = 'dash' } tab = t; tabs.innerHTML = Object.keys(T).filter(k => (k !== 'form' || isAdmin()) && (k !== 'pic' || isAdmin()) && (k !== 'new' || canManageModule(me(), F.id, db))).map(k => `<button class="${k === t ? 'on' : ''}" onclick="go('${k}')">${T[k]}</button>`).join('') + (isAdmin() ? `<button class="btn r s" style="margin:4px 4px 4px 12px" onclick="archiveForm()">Arsipkan modul</button>` : ''); ({ dash, new: nf, hist, find, pic: picArea, form: kform })[t]() }
         // ---------- dashboard (format sama dengan Patrol 5R)
         function dash() {
-            const L = L0().filter(x => !month || x.date.slice(0, 7) === month).map(x => ({ ...x, s: calcG(F, x.answers) })), tms = L.flatMap(x => x.tm || []), cl = tms.filter(t => t.status === 'closed').length, P = POIN(),
+            const depts = departments();
+            if (!depts.includes(dept)) dept = depts[0] || '';
+            const L = L0().filter(x => !month || x.date.slice(0, 7) === month).map(x => ({ ...x, s: calcG(F, x.answers) })), tms = L.flatMap(x => x.tm || []), cl = tms.filter(t => ['selesai', 'terverifikasi'].includes(t.status)).length, P = POIN(),
             o = ng ? { max: 100, step: 25, fmt: z => Math.round(z) + '%', yfmt: y => y + '%' } : { max: 5, step: 1 },
+            chartOpts = { ...o, width: 640, height: 220 },
             val = (a, p) => { const z = a.map(x => x.s.groups[p]).filter(q => q != null); return z.length ? mean(z) * K : null },
             rows = a => { const r = P.map(p => val(a, p)); return [...r, mean(r.filter(z => z != null))] },
-            D = DEPTS.map(d => rows(L.filter(x => AR(x.bag).d === d))), ov = mean(L.map(x => x.s.overall)), per = month ? ML(month) : 'Semua periode',
-            bgs = AREAS.filter(a => a.d === dept && L.some(x => x.bag === a.id)), bgS = bgs.map(a => ({ name: a.b, color: bcol(a.b), values: rows(L.filter(x => x.bag === a.id)).slice(0, P.length) })),
+            D = depts.map(d => rows(L.filter(x => AR(x.bag).d === d))), ov = mean(L.map(x => x.s.overall).filter(value => value != null)), per = month ? ML(month) : 'Semua periode',
+            deptColor = d => DCOL[d] || bcol(d),
+            bgs = areas().filter(a => a.d === dept && L.some(x => x.bag === a.id)), bgS = bgs.map(a => ({ name: a.b, color: bcol(a.b), values: rows(L.filter(x => x.bag === a.id)).slice(0, P.length) })),
             empty = t => `<div class="empty-chart-placeholder">${t}</div>`;
             if (!P.length) { v.innerHTML = `<div class="card"><div class="empty-chart-placeholder">Form belum diisi. ${isAdmin() ? 'Buka tab <b>&nbsp;Kelola Form&nbsp;</b> untuk menambah poin dan pernyataan.' : 'Hubungi Admin SHE untuk mengisi form.'}</div></div>`; return }
-            v.innerHTML = `<div style="display:flex;gap:10px;align-items:center;margin-bottom:14px"><label style="margin:0;font-weight:600">Periode</label><select style="width:200px;padding:5px 8px;border-radius:6px;border:1px solid #ccc" onchange="month=this.value;dash()"><option value="">Semua periode</option>${months().map(m => `<option value="${m}" ${m === month ? 'selected' : ''}>${ML(m)}</option>`).join('')}</select></div>
+            v.innerHTML = `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px"><label style="margin:0;font-weight:600">Periode</label><select style="width:200px;padding:5px 8px;border-radius:6px;border:1px solid #ccc" onchange="month=this.value;dash()"><option value="">Semua periode</option>${months().map(m => `<option value="${m}" ${m === month ? 'selected' : ''}>${ML(m)}</option>`).join('')}</select><span class="module-export-actions"><button class="btn module-export-btn" onclick="moduleExportExcel()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v3h14v-3"/></svg>Excel</button><button class="btn module-export-btn" onclick="moduleExportPdf()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v7H6zM18 12h.01"/></svg>PDF</button></span></div>
  <div class="grid g5" style="margin-bottom:14px"><div class="card kpi"><b>${L.length}</b><span>Inspeksi dilakukan</span></div><div class="card kpi"><b>${ov == null ? '-' : ng ? Math.round(ov * 100) + '%' : ov.toFixed(1)}</b><span>${ng ? '% Good' : 'Nilai rata-rata · ' + (ov ? kat(ov) : '-')}</span></div><div class="card kpi"><b>${tms.length}</b><span>Total temuan</span></div><div class="card kpi"><b>${tms.length ? Math.round(cl / tms.length * 100) : 0}%</b><span>Follow-up selesai (${cl}/${tms.length})</span></div><div class="card kpi"><b style="color:var(--bad,#d9534f)">${tms.filter(od).length}</b><span>Temuan overdue</span></div></div>
- <div class="card"><h3 style="margin:0 0 14px 0;font-size:14px;font-weight:700">Nilai per Poin per Departemen — ${per}</h3><div class="chart-container">${L.length ? vbar(P, DEPTS.map((d, i) => ({ name: d, color: DCOL[d], values: D[i].slice(0, P.length) })), o) : empty('Belum ada data inspeksi')}</div></div>
- <div class="card"><div style="display:flex;justify-content:flex-start;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:14px"><h3 style="margin:0;font-size:14px;font-weight:700">Nilai per Bagian — ${per}</h3><select style="width:220px;padding:5px 8px;border-radius:6px;border:1px solid #ccc" onchange="dept=this.value;dash()">${deptOpts(dept)}</select></div><div class="chart-container">${bgs.length ? vbar(P, bgS, o) : empty('Belum ada data inspeksi untuk departemen ini')}</div></div>
- <div class="grid g2"><div class="card"><h3 style="margin:0 0 12px 0;font-size:14px;font-weight:700">Tabel nilai per Departemen</h3><div class="tw"><table><tr><th>No</th><th>Poin</th>${DEPTS.map(d => `<th><i class="dot" style="background:${DCOL[d]}"></i>${d}</th>`).join('')}<th>AVG</th></tr>${[...P, 'RATA-RATA'].map((c, i) => { const vs = D.map(d => d[i]); return `<tr style="${i == P.length ? 'font-weight:700' : ''}"><td>${i < P.length ? i + 1 : ''}</td><td>${esc(c)}</td>${vs.map(z => `<td>${cell(z)}</td>`).join('')}<td><b>${cell(mean(vs.filter(z => z != null)))}</b></td></tr>` }).join('')}</table></div></div>
- <div class="card"><h3 style="margin:0 0 12px 0;font-size:14px;font-weight:700">Temuan & Follow-up per Departemen</h3><div class="tw"><table><tr><th>Departemen</th><th>Temuan</th><th>Closed</th><th>%</th><th>Overdue</th></tr>${DEPTS.map(d => { const t = L.filter(x => AR(x.bag).d === d).flatMap(x => x.tm || []), c = t.filter(z => z.status === 'closed').length; return `<tr><td><i class="dot" style="background:${DCOL[d]}"></i>${d}</td><td>${t.length}</td><td>${c}</td><td>${t.length ? Math.round(c / t.length * 100) + '%' : '-'}</td><td class="${t.some(od) ? 'late' : ''}">${t.filter(od).length}</td></tr>` }).join('')}</table></div></div></div>`
+ <div class="module-dashboard-charts">
+   <div class="card"><h3 style="margin:0 0 14px 0;font-size:14px;font-weight:700">Nilai per Poin per Departemen — ${per}</h3><div class="chart-container">${L.length ? vbar(P, depts.map((d, i) => ({ name: d, color: DCOL[d] || bcol(d), values: D[i].slice(0, P.length) })), chartOpts) : empty('Belum ada data inspeksi')}</div></div>
+   <div class="card"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:14px"><h3 style="margin:0;font-size:14px;font-weight:700">Nilai per Bagian — ${per}</h3><select style="width:220px;padding:5px 8px;border-radius:6px;border:1px solid #ccc" onchange="dept=this.value;dash()">${deptOpts(dept)}</select></div><div class="chart-container">${bgs.length ? vbar(P, bgS, chartOpts) : empty('Belum ada data inspeksi untuk departemen ini')}</div></div>
+ </div>
+ <div class="grid g2"><div class="card"><h3 style="margin:0 0 12px 0;font-size:14px;font-weight:700">Tabel nilai per Departemen</h3><div class="tw"><table><tr><th>No</th><th>Poin</th>${depts.map(d => `<th><i class="dot" style="background:${deptColor(d)}"></i>${esc(d)}</th>`).join('')}<th>AVG</th></tr>${[...P, 'RATA-RATA'].map((c, i) => { const vs = D.map(d => d[i]); return `<tr style="${i == P.length ? 'font-weight:700' : ''}"><td>${i < P.length ? i + 1 : ''}</td><td>${esc(c)}</td>${vs.map((z, j) => `<td style="border-left:2px solid ${deptColor(depts[j])}">${cell(z)}</td>`).join('')}<td><b>${cell(mean(vs.filter(z => z != null)))}</b></td></tr>` }).join('')}</table></div></div>
+ <div class="card"><h3 style="margin:0 0 12px 0;font-size:14px;font-weight:700">Temuan & Follow-up per Departemen</h3><div class="tw"><table><tr><th>Departemen</th><th>Temuan</th><th>Selesai</th><th>%</th><th>Overdue</th></tr>${depts.map(d => { const color = deptColor(d), t = L.filter(x => AR(x.bag).d === d).flatMap(x => x.tm || []), c = t.filter(z => ['selesai', 'terverifikasi'].includes(z.status)).length; return `<tr><td style="border-left:3px solid ${color}"><i class="dot" style="background:${color}"></i>${esc(d)}</td><td>${t.length}</td><td>${c}</td><td>${t.length ? Math.round(c / t.length * 100) + '%' : '-'}</td><td class="${t.some(od) ? 'late' : ''}">${t.filter(od).length}</td></tr>` }).join('')}</table></div></div></div>`
         }
         // ---------- riwayat
         function hist() {
             const L = L0().filter(x => fmatch(fl, x)).map(x => ({ ...x, s: calcG(F, x.answers) })).sort((a, b) => b.date.localeCompare(a.date)), P = POIN();
-            v.innerHTML = fbar(fl, 'fl', 'hist()', { dates: true }) + `<div class="card tw"><div style="color:var(--mut);margin-bottom:8px">${L.length} inspeksi</div><table><tr><th>Tanggal</th><th>Departemen</th><th>Bagian</th><th>Inspektur</th>${P.map(p => `<th>${esc(p)}</th>`).join('')}<th>Nilai</th><th>Temuan</th><th></th></tr>${L.map(x => { const g = AR(x.bag); return `<tr><td>${x.date}</td><td>${g.d}</td><td>${g.b}</td><td>${esc(x.by)}</td>${P.map(p => `<td>${cell(x.s.groups[p] == null ? null : x.s.groups[p] * K)}</td>`).join('')}<td>${chipOv(x.s.overall)}</td><td>${(x.tm || []).length}</td><td>${isAdmin() ? `<button class="btn r s" onclick="di('${x.id}')">Hapus</button>` : ''}</td></tr>` }).join('') || `<tr><td colspan=${P.length + 7}>Tidak ada data</td></tr>`}</table></div>`
+            v.innerHTML = fbar(fl, 'fl', 'hist()', { dates: true, compact: true }) + `<div class="card tw"><div style="color:var(--mut);margin-bottom:8px">${L.length} inspeksi</div><table><tr><th>Tanggal</th><th>Departemen</th><th>Bagian</th><th>Inspektur</th>${P.map(p => `<th>${esc(p)}</th>`).join('')}<th>Nilai</th><th>Temuan</th><th></th></tr>${L.map(x => { const g = AR(x.bag); return `<tr><td>${x.date}</td><td>${g.d}</td><td>${g.b}</td><td>${esc(x.by)}</td>${P.map(p => `<td>${cell(x.s.groups[p] == null ? null : x.s.groups[p] * K)}</td>`).join('')}<td>${chipOv(x.s.overall)}</td><td>${(x.tm || []).length}</td><td>${isAdmin() ? `<button class="btn r s" onclick="di('${x.id}')">Hapus</button>` : ''}</td></tr>` }).join('') || `<tr><td colspan=${P.length + 7}>Tidak ada data</td></tr>`}</table></div>`
         }
         function di(i) { if (!isAdmin()) return; if (confirm('Hapus inspeksi ini?')) { db.inspections = db.inspections.filter(x => x.id !== i); save(db); hist() } }
-        function find() { temuanTab({ el: v, get: () => L0().flatMap(x => (x.tm || []).map(t => ({ x, t }))), grp: 'Poin', save: () => save(db), redo: find }) }
-        function delForm() { if (!isAdmin()) return; if (!confirm(`Hapus modul "${F.name}" beserta dashboard & datanya?`)) return; db.forms = db.forms.filter(x => x.id !== F.id); db.inspections = db.inspections.filter(x => x.formId !== F.id); save(db); location.href = '../launcher.html' }
+        function find() { temuanTab({ moduleId: F.id, el: v, get: () => L0().flatMap(x => (x.tm || []).map(t => ({ x, t }))), grp: 'Poin', results: x => { const scores = calcG(F, x.answers || {}); return POIN().map(point => ({ label: point, value: scores.groups[point] == null ? '-' : cell(scores.groups[point] * K) })) }, data: db, save: () => save(db), redo: find }) }
+        function picAreaGroups() {
+            const grouped = new Map();
+            areas().forEach(area => {
+                if (!grouped.has(area.d)) grouped.set(area.d, []);
+                grouped.get(area.d).push(area);
+            });
+            return [...grouped.entries()].map(([department, list]) => ({
+                department,
+                areas: list.sort((a, b) => a.b.localeCompare(b.b, 'id'))
+            })).sort((a, b) => a.department.localeCompare(b.department, 'id'));
+        }
+        function selectPicAreaGroup(department) {
+            picAreaDepartment = department;
+            picArea();
+        }
+        function picArea() {
+            if (!isAdmin()) return go('dash');
+            const pics = modulePicAssignments(db, F.id), picUsers = db.users.filter(user => normalizeRoles(user).includes('pic_area'));
+            const groups = picAreaGroups();
+            if (!groups.some(group => group.department === picAreaDepartment)) picAreaDepartment = groups[0]?.department || '';
+            const group = groups.find(item => item.department === picAreaDepartment);
+            v.innerHTML = `<div class="card">
+              <h3>PIC area · ${esc(F.name)}</h3>
+              <p style="color:var(--mut)">Pilih grup area untuk menetapkan PIC. Penugasan PIC di modul lain tidak berubah.</p>
+              ${picUsers.length ? '' : '<p style="color:var(--mut)">Tambahkan pengguna dengan peran PIC Area terlebih dahulu di Manajemen User.</p>'}
+            </div>
+            <div class="pic-area-workspace">
+              <aside class="card pic-area-sidebar">
+                <div class="pic-area-sidebar-head"><h3>Grup area</h3><span class="pic-area-count">${areas().length} area</span></div>
+                <div class="pic-area-groups">${groups.map(item => `<button class="pic-area-group ${item.department === picAreaDepartment ? 'active' : ''}" data-department="${esc(item.department)}" aria-current="${item.department === picAreaDepartment ? 'true' : 'false'}" onclick="selectPicAreaGroup(this.dataset.department)">
+                  <span class="pic-area-group-label"><span>${esc(item.department || 'Tanpa bagian')}</span><span class="pic-area-count">${item.areas.length} area</span></span>
+                </button>`).join('') || '<p style="color:var(--mut)">Belum ada area.</p>'}</div>
+              </aside>
+              <section class="card pic-area-main">
+                <div class="pic-area-main-head"><div><h3>${esc(group ? group.department || 'Tanpa bagian' : 'Daftar area')}</h3><p>${group ? `${group.areas.length} area pada grup ini.` : 'Belum ada grup area.'}</p></div></div>
+                <div class="tw"><table><thead><tr><th>Area</th><th>PIC</th></tr></thead><tbody>
+                  ${group ? group.areas.map(area => `<tr><td>${esc(area.b)}</td><td><select aria-label="PIC ${esc(area.b)}" onchange="setModulePic('${esc(area.id)}',this.value)" ${picUsers.length ? '' : 'disabled'}>
+                    <option value="">Pilih PIC</option>${picUsers.map(user => `<option value="${esc(user.nik)}" ${pics[area.id] === user.nik ? 'selected' : ''}>${esc(user.nama)}</option>`).join('')}
+                  </select></td></tr>`).join('') : '<tr><td colspan="2">Belum ada area untuk ditampilkan.</td></tr>'}
+                </tbody></table></div>
+              </section>
+            </div>`;
+        }
+        function setModulePic(areaId, picId) {
+            if (!isAdmin()) return alert('Akses ditolak');
+            if (!areas().some(area => area.id === areaId)) return alert('Area tidak ditemukan.');
+            if (picId && !db.users.some(user => user.nik === picId && normalizeRoles(user).includes('pic_area'))) return alert('Pilih pengguna dengan peran PIC Area.');
+            db.moduleAreaPics = db.moduleAreaPics || {};
+            const previous = { ...modulePicAssignments(db, F.id) };
+            db.moduleAreaPics[F.id] = { ...previous };
+            if (picId) db.moduleAreaPics[F.id][areaId] = picId;
+            else delete db.moduleAreaPics[F.id][areaId];
+            if (!save(db)) db.moduleAreaPics[F.id] = previous;
+            picArea();
+        }
+        function archiveForm() {
+            if (!isAdmin()) return alert('Akses ditolak.');
+            if (!confirm(`Arsipkan modul "${F.name}"? Data inspeksi dan penugasan PIC tetap disimpan.`)) return;
+            if (!setCustomModuleArchived(db, F.id, true)) return;
+            location.replace('../launcher.html');
+        }
         // ---------- inspeksi baru (sama dengan Input Patroli 5R)
         let dr = null; const qn = id => Q.find(i => i.id === id);
         const lowFn = v => isFind(F, v), grpOf = id => qn(id).path.join(' › ') || 'Umum', qText = id => qn(id).t;
         function tree(ns, pre) { let qi = 0; return ns.map((n, i) => { if (n.ch) { const no = pre + (pre ? '.' : '') + (i + 1); return `<div class="sec"><div class="gh">${no}. ${esc(n.t)}</div>${tree(n.ch, no)}</div>` } return qrow(n.id, 'abcdefghijklmnopqrstuvwxyz'[qi++ % 26] + '.', esc(n.t), F.scale) }).join('') }
         function nf() {
             if (!Q.length) { v.innerHTML = `<div class="card"><div class="empty-chart-placeholder">Form belum diisi. ${isAdmin() ? 'Buka tab <b>&nbsp;Kelola Form&nbsp;</b> untuk menambah poin dan pernyataan.' : 'Hubungi Admin SHE untuk mengisi form.'}</div></div>`; return }
-            if (!dr) { const a = AREAS[0]; dr = { date: today(), dept: a.d, bag: a.id, sc: {}, tm: [] } } const loose = F.tree.filter(n => !n.ch);
-            v.innerHTML = `<div class="card"><div class="grid g3"><div><label>Departemen</label><select onchange="dr.dept=this.value;dr.bag=AREAS.find(a=>a.d===this.value).id;nf()">${deptOpts(dr.dept)}</select></div><div><label>Bagian</label><select onchange="dr.bag=this.value">${bagOpts(dr.dept, dr.bag)}</select></div><div><label>Tanggal</label><input type="date" value="${dr.date}" onchange="dr.date=this.value"></div></div><p style="margin:12px 0 0;font-size:12px;color:var(--mut)">Inspektur: <b>${me().nama}</b> · ${ng ? 'Not Good' : 'Nilai ≤' + (F.threshold || 3)} wajib disertai temuan berfoto.${ng ? '' : ' Skala: ' + SCL.map((s, i) => `<b>${i + 1}</b> ${s}`).join(' · ')}</p></div><div class="sumbar" id="sum"></div>` +
-                F.tree.map((n, i) => n.ch ? `<div class="card"><h3 style="display:flex;justify-content:flex-start"><span>${i + 1}. ${esc(n.t)}</span><span id="ga_${n.id}"></span></h3>${tree(n.ch, String(i + 1))}</div>` : '').join('') + (loose.length ? `<div class="card"><h3>Umum</h3>${tree(loose, '')}</div>` : '') + `<button class="btn" onclick="sv()">Simpan inspeksi</button>`;
+            if (!dr) { const a = areas()[0]; dr = { date: today(), dept: a.d, bag: a.id, sc: {}, tm: [] } } const loose = F.tree.filter(n => !n.ch);
+            v.innerHTML = `<div class="card"><div class="grid g3"><div><label>Bagian</label><select onchange="dr.dept=this.value;dr.bag=areas().find(a=>a.d===this.value).id;nf()">${deptOpts(dr.dept)}</select></div><div><label>Area</label><select onchange="dr.bag=this.value">${bagOpts(dr.dept, dr.bag)}</select></div><div><label>Tanggal</label><input type="date" value="${dr.date}" onchange="dr.date=this.value"></div></div><p style="margin:12px 0 0;font-size:12px;color:var(--mut)">Inspektur: <b>${me().nama}</b> · ${ng ? 'Not Good' : 'Nilai ≤' + (F.threshold || 3)} wajib disertai temuan berfoto.${ng ? '' : ' Skala: ' + SCL.map((s, i) => `<b>${i + 1}</b> ${s}`).join(' · ') + ' · NA: tidak berlaku dan tidak masuk perhitungan.'}</p></div><div class="sumbar" id="sum"></div>` +
+                F.tree.map((n, i) => n.ch ? `<div class="card"><h3 style="display:flex;justify-content:flex"><span>${i + 1}. ${esc(n.t)}</span><span id="ga_${n.id}"></span></h3>${tree(n.ch, String(i + 1))}</div>` : '').join('') + (loose.length ? `<div class="card"><h3>Umum</h3>${tree(loose, '')}</div>` : '') + `<button class="btn" onclick="sv()">Simpan inspeksi</button>`;
             Q.forEach(i => tmq(i.id)); sum()
         }
-        const nv = v => ng ? (v === 'G' ? 1 : 0) : +v;
+        const nv = v => ng ? (v === 'G' ? 1 : 0) : +v, applicable = v => v != null && (ng || v !== 'NA');
         function sum() {
-            const ids = n => n.ch ? flat(n.ch).map(z => z.id) : [n.id], avg = l => mean(l.filter(i => dr.sc[i] != null).map(i => nv(dr.sc[i]))), chip = m => m == null ? '' : `<span class="chip ${ng ? '' : cc(m)}">${cell(m * K)}</span>`;
+            const ids = n => n.ch ? flat(n.ch).map(z => z.id) : [n.id], avg = l => mean(l.filter(i => applicable(dr.sc[i])).map(i => nv(dr.sc[i]))), chip = m => m == null ? '' : `<span class="chip ${ng ? '' : cc(m)}">${cell(m * K)}</span>`;
             F.tree.forEach(n => { const e = document.getElementById('ga_' + n.id); if (e) e.innerHTML = chip(avg(ids(n))) });
             const a = avg(Q.map(i => i.id)), done = Object.keys(dr.sc).length;
-            document.getElementById('sum').innerHTML = `<span>${ng ? '% Good' : 'Nilai akhir'}</span><b>${a != null ? cell(a * K) : '-'}</b>${a != null && !ng ? `<span class="chip">${kat(a)}</span>` : ''}<span style="margin-left:auto;opacity:.8;font-size:12px">${done}/${Q.length} butir dinilai</span>`
+            document.getElementById('sum').innerHTML = `<span>${ng ? '% Good' : 'Nilai akhir'}</span><b>${a != null ? cell(a * K) : '-'}</b>${a != null && !ng ? `<span class="chip">${kat(a)}</span>` : ''}<span style="margin-left:auto;opacity:.8;font-size:12px">${done}/${Q.length} butir dijawab</span>`
         }
         function sv() {
+            if (!canManageModule(me(), F.id, db)) return alert('Akses ditolak');
             const m = Q.find(i => dr.sc[i.id] == null); if (m) return alert('Belum dinilai:\n' + m.t);
             const e = chkTm(Q.map(i => i.id), qText); if (e) return alert(e);
             db.inspections.push({ id: uid(), formId: F.id, date: dr.date, bag: dr.bag, by: me().nama, answers: dr.sc, tm: packTm() });
@@ -84,13 +262,13 @@
         const kn = id => { const r = kfind(eg.tree, id); return r.l[r.i] };
         function kinit() {
             const t = clone(F.tree), loose = t.filter(n => !n.ch), sec = t.filter(n => n.ch); if (loose.length) sec.push({ id: nid(), t: 'Umum', ch: loose });
-            nc = Math.max(nc, 0, ...(JSON.stringify(F.tree).match(/"n\d+"/g) || []).map(z => +z.slice(2, -1))); eg = { name: F.name, icon: moduleIconName(F.icon), color: F.color, tree: sec }
+            nc = Math.max(nc, 0, ...(JSON.stringify(F.tree).match(/"n\d+"/g) || []).map(z => +z.slice(2, -1))); eg = { name: F.name, icon: moduleIconClass(F.icon), color: F.color, tree: sec }
         }
         const kctl = id => `<button class="btn g s" onclick="kmv('${id}',-1)">↑</button><button class="btn g s" onclick="kmv('${id}',1)">↓</button><button class="btn r s" onclick="krm('${id}')">×</button>`;
         function kdraw(l) { let qi = 0; return l.map(n => n.ch ? `<div class="sec" style="margin:10px 0"><div class="row"><span class="tg">Sub</span><input style="font-weight:650;background:#f2f6ff" value="${esc(n.t)}" placeholder="Judul sub-poin" oninput="kn('${n.id}').t=this.value">${kctl(n.id)}</div><div class="kids">${kdraw(n.ch)}<button class="btn g s" onclick="kadd('${n.id}','q')">+ Pertanyaan</button> <button class="btn g s" onclick="kadd('${n.id}','s')">+ Sub-poin</button></div></div>` : `<div class="row"><span class="tg">${LT[qi++ % 26]}.</span><input value="${esc(n.t)}" placeholder="Pernyataan / pertanyaan" oninput="kn('${n.id}').t=this.value">${kctl(n.id)}</div>`).join('') }
         function kform() {
             if (!eg) kinit();
-            v.innerHTML = `<div class="card"><h3>Info modul</h3><div class="grid g4"><div><label style="margin-top:0">Nama modul</label><input value="${esc(eg.name)}" oninput="eg.name=this.value"></div><div><label style="margin-top:0">Ikon</label><select onchange="eg.icon=this.value">${MODULE_ICON_OPTIONS.map(o => `<option value="${o.value}" ${o.value === eg.icon ? 'selected' : ''}>${o.label}</option>`).join('')}</select></div><div><label style="margin-top:0">Warna</label><input type="color" value="${eg.color}" style="padding:3px;height:40px" onchange="eg.color=this.value"></div><div><label style="margin-top:0">Tipe penilaian</label><div style="padding-top:8px"><span class="chip">${ng ? 'Good / Not Good' : 'Skala 1–5'}</span></div></div></div><p style="margin:10px 0 0;color:var(--mut);font-size:12.5px">Susun poin, sub-poin, dan pernyataan. Perubahan berlaku untuk inspeksi berikutnya; riwayat lama tidak berubah. Pernyataan yang dihapus tidak lagi dihitung di dashboard.</p></div>`
+            v.innerHTML = `<div class="card"><h3>Info modul</h3><div class="grid g4"><div><label style="margin-top:0">Nama modul</label><input value="${esc(eg.name)}" oninput="eg.name=this.value"></div><div><label style="margin-top:0">Ikon</label><select onchange="eg.icon=this.value">${MODULE_ICON_OPTIONS.map(x => `<option value="${x.value}" ${x.value === eg.icon ? 'selected' : ''}>${x.label}</option>`).join('')}</select></div><div><label style="margin-top:0">Warna</label><input type="color" value="${eg.color}" style="padding:3px;height:40px" onchange="eg.color=this.value"></div><div><label style="margin-top:0">Tipe penilaian</label><div style="padding-top:8px"><span class="chip">${ng ? 'Good / Not Good' : 'Skala 1–5'}</span></div></div></div><p style="margin:10px 0 0;color:var(--mut);font-size:12.5px">Susun poin, sub-poin, dan pernyataan. Perubahan berlaku untuk inspeksi berikutnya; riwayat lama tidak berubah. Pernyataan yang dihapus tidak lagi dihitung di dashboard.</p></div>`
                 + (eg.tree.length ? eg.tree.map((n, i) => `<div class="card"><div class="row"><span class="tg" style="width:auto;font-size:13px;color:var(--pri)">${i + 1}.</span><input style="font-weight:700" value="${esc(n.t)}" placeholder="Nama poin (mis. RINGKAS)" oninput="kn('${n.id}').t=this.value">${kctl(n.id)}</div><div class="kids">${kdraw(n.ch)}<button class="btn g s" onclick="kadd('${n.id}','q')">+ Pertanyaan</button> <button class="btn g s" onclick="kadd('${n.id}','s')">+ Sub-poin</button></div></div>`).join('') : `<div class="card"><div class="empty-chart-placeholder">Belum ada poin. Klik <b>&nbsp;+ Poin&nbsp;</b> untuk memulai.</div></div>`)
                 + `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn g" onclick="kadd(null,'s')">+ Poin</button><button class="btn" onclick="ksave()">Simpan perubahan</button><button class="btn g" onclick="eg=null;kform()">Batalkan perubahan</button></div>`
         }
@@ -101,7 +279,7 @@
         function ksave() {
             const t = kprune(eg.tree); if (!eg.name.trim()) return alert('Nama modul wajib diisi'); if (!flat(t).length) return alert('Isi minimal 1 pernyataan di dalam poin');
             Object.assign(F, { name: eg.name.trim(), icon: eg.icon, color: eg.color, tree: t }); if (!save(db)) return; Q = flat(F.tree); dr = null; eg = null;
-            document.querySelector('.top h1').innerHTML = moduleIcon(F.icon) + ' ' + esc(F.name); alert('Form tersimpan. Berlaku untuk inspeksi berikutnya.'); kform()
+            document.querySelector('.top h1').innerHTML = `<i class="fa-solid ${moduleIconClass(F.icon)}"></i> ${esc(F.name)}`; alert('Form tersimpan. Berlaku untuk inspeksi berikutnya.'); kform()
         }
         go(qs.get('tab') === 'form' && isAdmin() ? 'form' : 'dash');
     </script>

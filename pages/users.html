@@ -5,40 +5,284 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title>Manajemen User</title>
+    <link rel="icon" type="image/svg+xml" href="../assets/she-logo.svg">
     <link rel="stylesheet" href="../css/style.css">
     <link rel="stylesheet" href="../css/layout.css">
     <link rel="stylesheet" href="../css/theme.css">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="../js/storage.js"></script>
+    <script src="../js/theme.js"></script>
+    <style>
+        .users-page { max-width: 1440px; margin: 0 auto; }
+        .users-heading, .users-toolbar, .user-dialog-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+        .users-heading p, .user-hint { color: var(--mut, #6b7a90); margin: 5px 0 0; }
+        .users-toolbar { margin-bottom: 12px; }
+        .users-toolbar input { max-width: 360px; }
+        .user-dialog { width: min(720px, 94vw); max-height: 88vh; overflow: auto; color: var(--tx, #14213d); }
+        .user-dialog h3 { margin: 0 0 6px; font-size: 20px; }
+        .user-dialog h4 { margin: 18px 0 10px; color: var(--tx, #14213d); }
+        .user-dialog h4 small { color: var(--mut, #6b7a90); font-size: 12px; font-weight: 500; }
+        .user-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; }
+        .user-fields > div { min-width: 0; }
+        .user-fields > div > label { display: block; margin-bottom: 5px; font-weight: 600; }
+        .user-fields input { min-height: 44px; }
+        .user-roles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+        .user-role-option { display: flex; align-items: flex-start; gap: 11px; min-width: 0; min-height: 82px; padding: 13px; border: 1px solid var(--bd, #dfe4ec); border-radius: 12px; background: var(--card, #fff); cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+        .user-role-option:hover { border-color: var(--pri2, #60a5fa); box-shadow: 0 3px 12px rgba(37, 99, 235, .08); }
+        .user-role-option:last-child:nth-child(odd) { grid-column: 1 / -1; }
+        .user-role-option input[type="checkbox"], .scope-options input[type="checkbox"] { flex: 0 0 18px; width: 18px; height: 18px; margin: 2px 0 0; padding: 0 !important; border-radius: 4px !important; accent-color: var(--pri, #2563eb); }
+        .user-role-option > span { min-width: 0; }
+        .user-role-option small { display: block; color: var(--mut, #6b7a90); margin-top: 4px; line-height: 1.4; }
+        .scope-group { border: 1px solid var(--bd, #dfe4ec); border-radius: 12px; margin: 10px 0; padding: 10px 12px; }
+        .scope-group summary { min-height: 38px; display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: pointer; font-weight: 600; }
+        .scope-count { float: right; color: var(--mut, #6b7a90); font-weight: 400; }
+        .scope-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; padding-top: 10px; }
+        .scope-options label { display: flex; align-items: flex-start; gap: 8px; min-width: 0; min-height: 36px; }
+        .scope-options label span { min-width: 0; overflow-wrap: anywhere; }
+        .user-dialog-actions { position: sticky; bottom: -22px; background: var(--card, #fff); padding: 14px 0 2px; margin-top: 18px; border-top: 1px solid var(--bd, #dfe4ec); }
+        .user-dialog-actions .btn { min-width: 92px; min-height: 44px; }
+        .user-access { color: var(--mut, #6b7a90); white-space: nowrap; }
+        @media (max-width: 640px) {
+            .users-heading, .users-toolbar { align-items: stretch; flex-direction: column; }
+            .users-toolbar input { max-width: none; }
+            .user-fields, .user-roles, .scope-options { grid-template-columns: 1fr; }
+            .user-dialog { width: calc(100vw - 24px); padding: 18px; }
+            .user-fields input { font-size: 16px; }
+            .user-role-option:last-child:nth-child(odd) { grid-column: auto; }
+            .scope-group summary { min-height: 44px; }
+            .scope-options label { min-height: 44px; align-items: center; }
+            .user-dialog-actions { bottom: -22px; }
+        }
+    </style>
 </head>
 
 <body>
-    <div class="wrap">
+    <div class="wrap users-page">
         <div id="v"></div>
     </div>
     <dialog id="dg"></dialog>
     <script src="../js/data.js"></script>
+    <script src="../js/auth.js"></script>
+    <script src="../js/permissions.js"></script>
     <script src="../js/store.js"></script>
     <script>
-        guard(); guardAdmin(); topbar(`${moduleIcon('fa-users')} Manajemen User`, true); let db = load();
-        const isAd = u => u.role === 'admin' || u.role === 'superadmin', nAdm = () => db.users.filter(isAd).length, RL = { admin: 'Admin SHE', karyawan: 'Karyawan SHE' };
+        if (!guard() || !guardAdmin()) throw new Error('Akses ditolak');
+        topbar('👥 Manajemen User', true);
+        const db = load(), v = document.getElementById('v'), dg = document.getElementById('dg');
+        const moduleList = () => [{ id: 'apar', name: 'APAR / FireCheck' }, { id: 'patrol5r', name: 'Patrol 5R & K3' }, { id: 'accident', name: 'Kecelakaan Kerja' }, ...activeCustomModules(db).map(form => ({ id: form.id, name: form.name }))];
+        const accountRoles = user => normalizeRoles(user);
+        const isAdminAccount = user => accountRoles(user).includes('admin');
+        const adminCount = () => db.users.filter(isAdminAccount).length;
+        const aparAreas = () => (SHEStorage.getJSON('she_apar_v1') || {}).areas || [];
+        let editor = null;
+        const emptyScope = () => ({ aparAreaIds: [], patrolAreaIds: [], picAreaIds: [] });
+        const legacyModuleIds = user => CUSTOM_MODULE_ROLES.some(role => accountRoles(user).includes(role)) ? activeCustomModules(db).map(form => form.id) : [];
+        const roleChecks = (selected, prefix) => ROLE_DEFINITIONS.map(role => `<label class="user-role-option"><input type="checkbox" class="${prefix}_role" value="${role.id}" ${selected.includes(role.id) ? 'checked' : ''} onchange="rolesChanged()"><span><b>${esc(role.label)}</b><small>${esc(role.description)}</small></span></label>`).join('');
+        const checkedValues = selector => [...document.querySelectorAll(selector + ':checked')].map(input => input.value);
+        const selectedRoles = prefix => checkedValues(`.${prefix}_role`);
+
         function render() {
-            v.innerHTML = `<div class="card"><h3>Tambah akun</h3><div class="grid g4"><div><label>NIK</label><input id="nn" placeholder="mis. 200002"></div><div><label>Nama</label><input id="nmm"></div><div><label>Password (min. 4 karakter)</label><input id="np"></div><div><label>Role</label><select id="nr"><option value="karyawan">Karyawan SHE</option><option value="admin">Admin SHE</option></select></div></div><button class="btn" style="margin-top:14px" onclick="add()">+ Tambah akun</button></div>
- <div class="card tw"><h3>Daftar akun (${db.users.length})</h3><table><tr><th>NIK</th><th>Nama</th><th>Role</th><th></th></tr>${db.users.map(u => `<tr><td>${esc(u.nik)}</td><td>${esc(u.nama)}${u.nik === me().nik ? ' <span class="chip">Anda</span>' : ''}</td><td><span class="chip ${isAd(u) ? 'c5' : ''}">${RL[isAd(u) ? 'admin' : 'karyawan']}</span></td><td style="white-space:nowrap"><button class="btn g s" onclick="ed('${u.nik}')">Edit</button> <button class="btn r s" onclick="del('${u.nik}')">Hapus</button></td></tr>`).join('')}</table></div>`
+            v.innerHTML = `<section class="card users-heading"><div><h2 style="margin:0">Manajemen User</h2><p>Kelola akun, peran, dan akses modul.</p></div></section>
+              <div id="tabContent"></div>
+              <details class="card"><summary style="cursor:pointer;font-weight:700">Panduan peran</summary><div style="padding-top:8px">${ROLE_DEFINITIONS.map(role => `<p><b>${esc(role.label)}:</b> ${esc(role.description)}</p>`).join('')}</div></details>`;
+            renderUsers();
         }
-        function add() {
-            const nik = nn.value.trim(), nama = nmm.value.trim(), pw = np.value; if (!nik || !nama) return alert('NIK dan nama wajib diisi'); if (pw.length < 4) return alert('Password minimal 4 karakter'); if (db.users.some(u => u.nik === nik)) return alert('NIK sudah terdaftar');
-            db.users.push({ nik, nama, pass: pw, role: nr.value }); save(db); render()
+
+        function renderUsers() {
+            document.getElementById('tabContent').innerHTML = `<section class="card">
+                <div class="users-toolbar"><div><h3 style="margin:0">Daftar pengguna <span id="userCount" class="user-hint"></span></h3></div><button class="btn" onclick="openEditor()">+ Tambah pengguna</button></div>
+                <input id="userSearch" type="search" placeholder="Cari nama, username, atau peran" oninput="filterUsers()" style="margin-bottom:12px">
+                <div class="tw"><table><thead><tr><th>Pengguna</th><th>Peran</th><th>Bagian</th><th>Akses</th><th></th></tr></thead><tbody id="userRows"></tbody></table></div>
+                <p id="emptyUsers" class="user-hint" style="display:none;text-align:center;padding:18px">Tidak ada pengguna yang cocok.</p>
+              </section>`;
+            filterUsers();
         }
-        function ed(nik) { const u = db.users.find(x => x.nik === nik); dg.innerHTML = `<h3 style="margin-top:0">Edit akun ${esc(u.nik)}</h3><label>Nama</label><input id="e1" value="${esc(u.nama)}"><label>Role</label><select id="e2"><option value="karyawan" ${!isAd(u) ? 'selected' : ''}>Karyawan SHE</option><option value="admin" ${isAd(u) ? 'selected' : ''}>Admin SHE</option></select><label>Password baru (kosongkan jika tidak diubah)</label><input id="e3"><div style="margin-top:16px;display:flex;gap:8px;justify-content:flex-end"><button class="btn g" onclick="dg.close()">Batal</button><button class="btn" onclick="es('${u.nik}')">Simpan</button></div>`; dg.showModal() }
-        function es(nik) {
-            const u = db.users.find(x => x.nik === nik); if (!e1.value.trim()) return alert('Nama wajib diisi'); if (e3.value && e3.value.length < 4) return alert('Password minimal 4 karakter');
-            if (isAd(u) && e2.value === 'karyawan' && (nAdm() <= 1 || nik === me().nik)) return alert(nik === me().nik ? 'Tidak bisa menurunkan role akun sendiri.' : 'Harus ada minimal satu Admin SHE.');
-            u.nama = e1.value.trim(); u.role = e2.value; if (e3.value) u.pass = e3.value; save(db); if (nik === me().nik) { const s = me(); s.nama = u.nama; sessionStorage.setItem(SES, JSON.stringify(s)); location.reload(); return } dg.close(); render()
+
+        function filterUsers() {
+            const query = (document.getElementById('userSearch')?.value || '').trim().toLowerCase();
+            const visible = db.users.filter(user => [user.username || user.nik, user.nama, user.divisi, ...accountRoles(user).map(role => ROLE_LABELS[role] || role)].join(' ').toLowerCase().includes(query));
+            document.getElementById('userRows').innerHTML = visible.map(user => {
+                const roles = accountRoles(user), modules = moduleList().filter(module => canAccessModule(user, module.id, db));
+                const accessNames = modules.map(module => module.name).join(', ') || 'Tidak ada akses';
+                return `<tr><td><b>${esc(user.nama)}</b>${user.nik === me().nik ? ' <span class="chip">Anda</span>' : ''}<br><small>${esc(user.username || user.nik)}</small></td>
+                  <td>${roles.map(role => `<span class="chip ${role === 'admin' ? 'c5' : ''}">${esc(ROLE_LABELS[role])}</span>`).join(' ') || '-'}</td>
+                  <td>${esc(user.divisi || '-')}</td><td><span class="user-access" title="${esc(accessNames)}">${modules.length} modul</span></td>
+                  <td style="white-space:nowrap"><button class="btn g s" onclick="ed('${esc(user.nik)}')">Atur</button> <button class="btn r s" aria-label="Hapus ${esc(user.nama)}" onclick="del('${esc(user.nik)}')">Hapus</button></td></tr>`;
+            }).join('');
+            document.getElementById('userCount').textContent = `(${visible.length}/${db.users.length})`;
+            document.getElementById('emptyUsers').style.display = visible.length ? 'none' : 'block';
         }
+
+        function openEditor(nik) {
+            const user = nik ? db.users.find(item => item.nik === nik) : null;
+            if (nik && !user) return;
+            const roles = user ? accountRoles(user) : ['petugas_she'];
+            const moduleIds = user ? (Array.isArray(user.moduleIds) ? [...user.moduleIds] : legacyModuleIds(user)) : [];
+            editor = { user, creating: !user, scope: JSON.parse(JSON.stringify(user && user.scope || emptyScope())), moduleIds };
+            dg.className = 'user-dialog';
+            dg.setAttribute('aria-labelledby', 'userDialogTitle');
+            dg.innerHTML = `<h3 id="userDialogTitle">${user ? 'Atur pengguna' : 'Tambah pengguna'}</h3><p class="user-hint">Isi identitas, pilih peran, lalu atur scope area dan modul yang boleh diakses.</p>
+              <div class="user-fields">
+                <div><label for="eUsername">Username</label><input id="eUsername" value="${esc(user ? user.username || user.nik : '')}" autocomplete="username" placeholder="mis. operator.she"></div>
+                <div><label for="eNama">Nama</label><input id="eNama" value="${esc(user ? user.nama : '')}" autocomplete="name"></div>
+                <div><label for="eDivisi">Bagian <small>(opsional)</small></label><input id="eDivisi" value="${esc(user && user.divisi || '')}" placeholder="Mis. PPC"></div>
+                <div><label for="ePass">${user ? 'Password baru (opsional)' : 'Password'}</label><input id="ePass" type="password" autocomplete="new-password" ${user ? '' : 'placeholder="Minimal 4 karakter"' }></div>
+              </div>
+              <h4>Peran <small>(bisa memilih lebih dari satu)</small></h4>
+              <div class="user-roles">${roleChecks(roles, 'edit')}</div>
+              <div id="scopeFields"></div>
+              <div class="user-dialog-actions"><button class="btn g" onclick="dg.close()">Batal</button><button class="btn" onclick="saveEditor()">Simpan</button></div>`;
+            renderScopes(roles);
+            dg.showModal();
+        }
+
+        function ed(nik) { openEditor(nik); }
+
+        function renderScopes(roles) {
+            const host = document.getElementById('scopeFields');
+            const needsAparScope = roles.includes('petugas_she');
+            const needsPatrolScope = roles.includes('supervisor');
+            const canSelectModules = CUSTOM_MODULE_ROLES.some(role => roles.includes(role));
+            const apar = aparAreas();
+            const aparGroup = needsAparScope ? `<details class="scope-group"><summary>Area APAR <span class="scope-count" id="aparScopeCount"></span></summary>
+              <div class="scope-options">${apar.map(area => `<label><input type="checkbox" class="scope_apar" value="${esc(area.id)}" ${(editor.scope.aparAreaIds || []).includes(area.id) ? 'checked' : ''} onchange="updateScopeDraft()"><span>${esc(area.nama)}</span></label>`).join('') || '<span>Belum ada data area APAR.</span>'}</div></details>` : '';
+            const catalog = getAreas(db);
+            const patrolGroup = needsPatrolScope ? [...new Set(catalog.map(area => area.d))].map((dept, index) => {
+                const areas = catalog.filter(area => area.d === dept);
+                return `<details class="scope-group"><summary>${esc(dept)} <span class="scope-count" id="patrolScopeCount${index}">${areas.filter(area => (editor.scope.patrolAreaIds || []).includes(area.id)).length}/${areas.length}</span></summary><div class="scope-options">${areas.map(area => `<label><input type="checkbox" class="scope_patrol" value="${esc(area.id)}" ${(editor.scope.patrolAreaIds || []).includes(area.id) ? 'checked' : ''} onchange="updateScopeDraft()"><span>${esc(area.b)}</span></label>`).join('')}</div></details>`;
+            }).join('') : '';
+            const activeForms = activeCustomModules(db);
+            const archivedModuleCount = (editor.moduleIds || []).filter(id => {
+                const form = findCustomModule(db, id);
+                return form && form.active === false;
+            }).length;
+            const moduleGroup = roles.includes('admin')
+                ? '<p class="user-hint">Admin SHE otomatis memiliki akses ke semua modul.</p>'
+                : canSelectModules
+                    ? `<p class="user-hint">Pilih modul inspeksi tambahan yang dapat dibuka pengguna. Petugas SHE dapat menginput inspeksi; Supervisor hanya dapat melihat data sesuai scope area.</p>
+                      <details class="scope-group" open><summary>Akses Modul Inspeksi Tambahan <span class="scope-count" id="moduleScopeCount">${activeForms.filter(form => (editor.moduleIds || []).includes(form.id)).length}/${activeForms.length}</span></summary>
+                        <div class="scope-options">${activeForms.map(form => `<label><input type="checkbox" class="scope_module" value="${esc(form.id)}" ${(editor.moduleIds || []).includes(form.id) ? 'checked' : ''} onchange="updateModuleAccessDraft()"><span>${esc(form.name)}</span></label>`).join('') || '<span>Belum ada modul tambahan. Modul dibuat dari menu Modul Baru.</span>'}</div>
+                        ${archivedModuleCount ? `<p class="user-hint">${archivedModuleCount} akses modul diarsipkan sementara dan akan tetap tersimpan.</p>` : ''}
+                      </details>`
+                    : '<p class="user-hint">Akses modul inspeksi tambahan hanya dapat diatur untuk peran Petugas SHE atau Supervisor.</p>';
+            host.innerHTML = `${needsAparScope ? `<p class="user-hint">Pilih area APAR yang boleh dilihat pengguna dengan peran Petugas SHE.</p>${aparGroup}` : ''}${roles.includes('petugas_apar') ? '<p class="user-hint">Penugasan area inspeksi Petugas APAR diatur pada menu PIC Area APAR.</p>' : ''}${needsPatrolScope ? `<p class="user-hint">Scope supervisor berlaku untuk data Patrol 5R dan membatasi data pada modul inspeksi tambahan.</p>${patrolGroup}` : ''}${roles.includes('pic_area') ? '<p class="user-hint">Penugasan area PIC diatur terpisah pada tab PIC Area di setiap modul.</p>' : ''}${moduleGroup}`;
+            updateScopeCounts();
+        }
+
+        function updateScopeDraft() {
+            if (document.querySelector('.scope_apar')) editor.scope.aparAreaIds = checkedValues('.scope_apar');
+            if (document.querySelector('.scope_patrol')) editor.scope.patrolAreaIds = checkedValues('.scope_patrol');
+            updateScopeCounts();
+        }
+
+        function updateScopeCounts() {
+            const aparCount = document.getElementById('aparScopeCount');
+            if (aparCount) aparCount.textContent = `${checkedValues('.scope_apar').length} dipilih`;
+            const areas = getAreas(db), depts = [...new Set(areas.map(area => area.d))];
+            depts.forEach((dept, index) => {
+                const count = document.getElementById('patrolScopeCount' + index);
+                if (count) {
+                    const selected = areas.filter(area => area.d === dept && checkedValues('.scope_patrol').includes(area.id)).length;
+                    count.textContent = `${selected}/${areas.filter(area => area.d === dept).length}`;
+                }
+            });
+        }
+
+        function rolesChanged() {
+            updateScopeDraft();
+            updateModuleAccessDraft();
+            renderScopes(selectedRoles('edit'));
+        }
+
+        function updateModuleAccessDraft() {
+            if (document.querySelector('.scope_module')) {
+                const archivedIds = new Set(customModuleList(db).filter(form => form.active === false).map(form => form.id));
+                const retainedArchivedIds = (editor.moduleIds || []).filter(id => archivedIds.has(id));
+                editor.moduleIds = [...new Set([...checkedValues('.scope_module'), ...retainedArchivedIds])];
+            }
+            const count = document.getElementById('moduleScopeCount');
+            if (count) {
+                const activeForms = activeCustomModules(db);
+                count.textContent = `${activeForms.filter(form => (editor.moduleIds || []).includes(form.id)).length}/${activeForms.length}`;
+            }
+        }
+
+        function saveEditor() {
+            const creating = editor.creating, user = editor.user;
+            const username = document.getElementById('eUsername').value.trim();
+            const nama = document.getElementById('eNama').value.trim();
+            const divisi = document.getElementById('eDivisi').value.trim();
+            const pass = document.getElementById('ePass').value;
+            const roles = selectedRoles('edit');
+            if (!username || !nama) return alert('Username dan nama wajib diisi.');
+            if (!/^[A-Za-z0-9._-]{3,30}$/.test(username)) return alert('Username harus 3–30 karakter dan hanya boleh berisi huruf, angka, titik, garis bawah, atau tanda hubung.');
+            if (db.users.some(item => String(item.username || item.nik).toLowerCase() === username.toLowerCase() && (!user || item.nik !== user.nik))) return alert('Username sudah terdaftar.');
+            if (pass.length && pass.length < 4) return alert('Password minimal 4 karakter.');
+            if (creating && !pass.length) return alert('Password wajib diisi.');
+            if (!roles.length) return alert('Pilih minimal satu peran.');
+            if (!creating && isAdminAccount(user) && !roles.includes('admin') && (adminCount() <= 1 || user.nik === me().nik)) return alert(user.nik === me().nik ? 'Tidak bisa menghapus peran admin akun sendiri.' : 'Harus ada minimal satu Admin SHE.');
+            const oldNik = user && user.nik;
+            const assignedModuleAreas = oldNik ? assignedModulePicAreas(db, oldNik) : [];
+            if (assignedModuleAreas.length && !roles.includes('pic_area')) return alert('Pengguna masih menjadi PIC pada satu atau beberapa modul. Pindahkan penugasan dari tab PIC Area modul terlebih dahulu.');
+            const canHaveCustomModules = CUSTOM_MODULE_ROLES.some(role => roles.includes(role)) && !roles.includes('admin');
+            const selectedModuleIds = document.querySelector('.scope_module')
+                ? checkedValues('.scope_module')
+                : editor.moduleIds || [];
+            const validModuleIds = new Set(customModuleList(db).map(form => form.id));
+            const activeModuleIds = new Set(activeCustomModules(db).map(form => form.id));
+            const retainedArchivedIds = (editor.moduleIds || []).filter(id => validModuleIds.has(id) && !activeModuleIds.has(id));
+            const moduleIds = canHaveCustomModules
+                ? [...new Set([...selectedModuleIds, ...retainedArchivedIds].filter(id => validModuleIds.has(id)))]
+                : [];
+            const oldModulePics = JSON.parse(JSON.stringify(db.moduleAreaPics || {}));
+            const target = creating ? { nik: username, username, nama, divisi, roles, role: roles[0], scope: JSON.parse(JSON.stringify(editor.scope)) } : user;
+            const previous = creating ? null : JSON.parse(JSON.stringify(target));
+            target.nik = username;
+            target.username = username;
+            target.nama = nama;
+            target.divisi = divisi;
+            target.roles = roles;
+            target.role = roles[0];
+            target.scope = { ...(target.scope || emptyScope()) };
+            target.moduleIds = moduleIds;
+            target.scope.aparAreaIds = roles.includes('petugas_she') ? (document.querySelector('.scope_apar') ? checkedValues('.scope_apar') : editor.scope.aparAreaIds || []) : roles.includes('petugas_apar') ? editor.scope.aparAreaIds || [] : [];
+            target.scope.patrolAreaIds = roles.includes('supervisor') ? (document.querySelector('.scope_patrol') ? checkedValues('.scope_patrol') : editor.scope.patrolAreaIds || []) : [];
+            target.scope.picAreaIds = target.scope.picAreaIds || [];
+            if (oldNik && oldNik !== username) Object.values(db.moduleAreaPics || {}).forEach(assignments => {
+                Object.keys(assignments).forEach(areaId => { if (assignments[areaId] === oldNik) assignments[areaId] = username; });
+            });
+            if (pass) target.passwordHash = hashPassword(pass);
+            delete target.pass;
+            if (creating) db.users.push(target);
+            if (!save(db)) {
+                if (creating) db.users.pop();
+                else Object.assign(user, previous);
+                db.moduleAreaPics = oldModulePics;
+                return;
+            }
+            if (!creating && oldNik === me().nik) { setSession(target); location.reload(); return }
+            dg.close();
+            editor = null;
+            render();
+        }
+
         function del(nik) {
-            const u = db.users.find(x => x.nik === nik); if (nik === me().nik) return alert('Akun yang sedang dipakai tidak bisa dihapus.'); if (isAd(u) && nAdm() <= 1) return alert('Harus ada minimal satu Admin SHE.');
-            if (confirm(`Hapus akun ${u.nama} (${u.nik})?`)) { db.users = db.users.filter(x => x.nik !== nik); save(db); render() }
+            const user = db.users.find(item => item.nik === nik);
+            if (!user) return;
+            if (nik === me().nik) return alert('Akun yang sedang dipakai tidak bisa dihapus.');
+            if (isAdminAccount(user) && adminCount() <= 1) return alert('Harus ada minimal satu Admin SHE.');
+            if (assignedModulePicAreas(db, nik).length) return alert('Pengguna masih menjadi PIC pada satu atau beberapa modul. Pindahkan penugasan dari tab PIC Area modul terlebih dahulu.');
+            if (!confirm(`Hapus akun ${user.nama} (${user.username || user.nik})?`)) return;
+            const previousUsers = db.users;
+            const previousModuleAreaPics = JSON.parse(JSON.stringify(db.moduleAreaPics || {}));
+            db.users = db.users.filter(item => item.nik !== nik);
+            Object.values(db.moduleAreaPics || {}).forEach(assignments => {
+                if (!assignments || typeof assignments !== 'object' || Array.isArray(assignments)) return;
+                Object.keys(assignments).forEach(areaId => { if (assignments[areaId] === nik) delete assignments[areaId] });
+            });
+            if (!save(db)) { db.users = previousUsers; db.moduleAreaPics = previousModuleAreaPics; return }
+            renderUsers();
         }
+
         render();
     </script>
 </body>

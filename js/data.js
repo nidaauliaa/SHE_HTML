@@ -1,7 +1,16 @@
 // ===== DATA AWAL (seed): area, template form 5R (Umum/Putty/Fiber/Gudang/Office), form lain =====
 const APAR_URL = '#'; // ganti dengan URL web APAR yang sudah ada
+const MODULE_ICON_OPTIONS = [
+  { value: 'fa-clipboard-list', label: 'Clipboard' }, { value: 'fa-helmet-safety', label: 'Safety' },
+  { value: 'fa-truck', label: 'Kendaraan' }, { value: 'fa-recycle', label: 'Daur ulang' },
+  { value: 'fa-bolt', label: 'Listrik' }, { value: 'fa-industry', label: 'Industri' },
+  { value: 'fa-flask', label: 'Laboratorium' }, { value: 'fa-fire', label: 'Kebakaran' },
+  { value: 'fa-road', label: 'Area kerja' }, { value: 'fa-toolbox', label: 'Peralatan' }
+];
+const LEGACY_MODULE_ICONS = { '📋': 'fa-clipboard-list', '🦺': 'fa-helmet-safety', '🚛': 'fa-truck', '🗑️': 'fa-recycle', '⚡': 'fa-bolt', '🏗️': 'fa-industry', '🧪': 'fa-flask', '🔥': 'fa-fire', '🚧': 'fa-road', '🧰': 'fa-toolbox' };
+const moduleIconClass = icon => LEGACY_MODULE_ICONS[icon] || (MODULE_ICON_OPTIONS.some(x => x.value === icon) ? icon : MODULE_ICON_OPTIONS[0].value);
 const DEPTS = ['Bus', 'Minibus', 'Bus & Box HD', 'Production Component', 'Office', 'Gudang'], TIMS = ['A', 'B', 'C', 'D'];
-const DCOL = { 'Bus': '#1e5bd8', 'Minibus': '#16a679', 'Bus & Box HD': '#f59e0b', 'Production Component': '#8b5cf6', 'Office': '#ec4899', 'Gudang': '#0891b2' };
+const DCOL = { 'Bus': '#8fafe8', 'Minibus': '#8fcab5', 'Bus & Box HD': '#e8c486', 'Production Component': '#b4a1dd', 'Office': '#dda2bd', 'Gudang': '#83bac9' };
 const STD = [['Body', 'umum'], ['Putty', 'putty'], ['Painting', 'umum'], ['Finishing', 'umum']];
 const MAP = {
   'Bus': STD, 'Minibus': STD, 'Bus & Box HD': [...STD, ['Body Bus (Space Frame)', 'umum']],
@@ -13,7 +22,7 @@ const MAP = {
 const AREAS = Object.entries(MAP).flatMap(([d, l]) => l.map(([b, f]) => ({ d, b, f, n: d + ' - ' + b }))).map((a, i) => ({ ...a, id: 'b' + (i + 1) }));
 // warna konsisten: dept tetap (DCOL), bagian unik per nama (BNAMES)
 const BNAMES = [...new Set(AREAS.map(a => a.b))];
-const hue = i => `hsl(${Math.round((i * 137.508) % 360)},62%,${i % 2 ? 44 : 54}%)`;
+const hue = i => `hsl(${Math.round((i * 137.508) % 360)},48%,68%)`;
 const bcol = b => hue(BNAMES.indexOf(b));
 const R5 = ['RINGKAS', 'RAPI', 'RESIK', 'RAWAT', 'RAJIN', 'K3'];
 const K3c = ['Apakah APAR/APAB di area kerja terlihat jelas dan tidak terhalang benda apapun?', 'Apakah pekerja tertib menggunakan APD yang sesuai pekerjaannya dengan baik dan benar?', 'Apakah tempat air minum dalam keadaan bersih dan terawat?'];
@@ -52,9 +61,15 @@ const JR = [['Tri Putra Irwan S', 'Body Mini Bus', 'Yohanes Anang P', 'Finishing
 Array(4).fill(['Aditya Saputra', 'SHE']).flat()];
 const JAD = JR.map(r => Object.fromEntries(TIMS.map((t, i) => [t, { n: r[i * 2], j: 'SPV. ' + r[i * 2 + 1] }])));
 const SEED = {
-  users: [{ nik: '100001', pass: 'admin123', nama: 'Admin SHE', role: 'admin' }, { nik: '200001', pass: 'user123', nama: 'Karyawan SHE', role: 'karyawan' }], tpl: {}, v: 4,
+  users: [
+    { nik: '100001', passwordHash: 'sha256$240be518fabd2724ddb6f04eeb1da5967448d7e831c08c8fa822809f74c720a9', nama: 'Admin SHE', roles: ['admin'], role: 'admin', scope: { aparAreaIds: [], patrolAreaIds: [], picAreaIds: [] } },
+    { nik: '200001', passwordHash: 'sha256$e606e38b0d8c19b24cf0ee3808183162ea7cd63ff7912dbb22b5e803286b4446', nama: 'Petugas SHE', roles: ['petugas_she'], role: 'petugas_she', scope: { aparAreaIds: [], patrolAreaIds: [], picAreaIds: [] } },
+    { nik: '300001', passwordHash: 'sha256$76f010b58a264236acefe5ffc971654d1f5f76fa0449b71e61e05356efb88020', nama: 'Petugas APAR', roles: ['petugas_apar'], role: 'petugas_apar', divisi: 'APAR', scope: { aparAreaIds: [], patrolAreaIds: [], picAreaIds: [] } },
+    { nik: '400001', passwordHash: 'sha256$22d66a8ed2c59b2b98ee1a86713ac52c1c1e530e88343604c5ff0d71f29ed662', nama: 'Supervisor PPC', roles: ['supervisor'], role: 'supervisor', divisi: 'PPC', scope: { aparAreaIds: [], patrolAreaIds: [], picAreaIds: [] } },
+    { nik: '500001', passwordHash: 'sha256$37a3406d73c0f39e73a19006e2c687863760a65f10d97147d490852280a4b621', nama: 'PIC Area IT', roles: ['pic_area'], role: 'pic_area', divisi: 'IT', scope: { aparAreaIds: [], patrolAreaIds: [], picAreaIds: [] } }
+  ], tpl: {}, v: 6,
   forms: [
-    { id: 'f_apd', name: 'Inspeksi APD', icon: 'fa-helmet-safety', color: '#e8a03a', scale: 'ng', threshold: 3, tree: [{ id: 'n1', t: 'Kepala & Wajah', ch: [{ id: 'n2', t: 'Helm safety dipakai dengan benar' }, { id: 'n3', t: 'Kacamata / face shield di area grinding' }, { id: 'n4', t: 'Masker / respirator di area painting' }] }, { id: 'n5', t: 'Tangan & Kaki', ch: [{ id: 'n6', t: 'Sarung tangan sesuai pekerjaan' }, { id: 'n7', t: 'Sepatu safety sesuai standar' }] }] },
-    { id: 'f_veh', name: 'Inspeksi Kendaraan', icon: 'fa-truck', color: '#16a679', scale: '5', threshold: 3, tree: [{ id: 'n1', t: 'Kondisi Fisik', ch: [{ id: 'n2', t: 'Kondisi ban & tekanan angin' }, { id: 'n3', t: 'Lampu, sein, dan klakson berfungsi' }, { id: 'n4', t: 'Rem berfungsi baik' }] }, { id: 'n5', t: 'Kelengkapan', ch: [{ id: 'n6', t: 'APAR tersedia di kendaraan' }, { id: 'n7', t: 'SIM/SIO operator berlaku' }] }] }],
-  inspections: [], p5: seedP5(), jadwal: { '2026': JAD }
+    { id: 'f_apd', name: 'Inspeksi APD', icon: 'fa-helmet-safety', color: '#e8a03a', scale: 'ng', threshold: 3, active: true, tree: [{ id: 'n1', t: 'Kepala & Wajah', ch: [{ id: 'n2', t: 'Helm safety dipakai dengan benar' }, { id: 'n3', t: 'Kacamata / face shield di area grinding' }, { id: 'n4', t: 'Masker / respirator di area painting' }] }, { id: 'n5', t: 'Tangan & Kaki', ch: [{ id: 'n6', t: 'Sarung tangan sesuai pekerjaan' }, { id: 'n7', t: 'Sepatu safety sesuai standar' }] }] },
+    { id: 'f_veh', name: 'Inspeksi Kendaraan', icon: 'fa-truck', color: '#16a679', scale: '5', threshold: 3, active: true, tree: [{ id: 'n1', t: 'Kondisi Fisik', ch: [{ id: 'n2', t: 'Kondisi ban & tekanan angin' }, { id: 'n3', t: 'Lampu, sein, dan klakson berfungsi' }, { id: 'n4', t: 'Rem berfungsi baik' }] }, { id: 'n5', t: 'Kelengkapan', ch: [{ id: 'n6', t: 'APAR tersedia di kendaraan' }, { id: 'n7', t: 'SIM/SIO operator berlaku' }] }] }],
+  inspections: [], accidents: [], p5: seedP5(), jadwal: { '2026': JAD }
 };

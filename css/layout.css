@@ -25,21 +25,21 @@ table th, table td {
 }
 
 /* KONSISTENSI LEBAR KOLOM KHUSUS TABEL TEMUAN */
-.card.tw table:has(button.g.s) {
+.card.tw table.finding-table {
   table-layout: fixed;
   width: 100%;
 }
-.card.tw table:has(button.g.s) th:nth-child(1), .card.tw table:has(button.g.s) td:nth-child(1) { width: 80px; }   /* Dept */
-.card.tw table:has(button.g.s) th:nth-child(2), .card.tw table:has(button.g.s) td:nth-child(2) { width: 80px; }  /* Bagian */
-.card.tw table:has(button.g.s) th:nth-child(3), .card.tw table:has(button.g.s) td:nth-child(3) { width: 90px; }   /* Temuan (foto) */
-.card.tw table:has(button.g.s) th:nth-child(4), .card.tw table:has(button.g.s) td:nth-child(4) { width: 140px; }  /* Keterangan */
-.card.tw table:has(button.g.s) th:nth-child(5), .card.tw table:has(button.g.s) td:nth-child(5) { width: 120px; }  /* Perbaikan */
-.card.tw table:has(button.g.s) th:nth-child(6), .card.tw table:has(button.g.s) td:nth-child(6) { width: 130px; }   /* 5R / K3 */
-.card.tw table:has(button.g.s) th:nth-child(7), .card.tw table:has(button.g.s) td:nth-child(7) { width: 85px; }   /* PIC */
-.card.tw table:has(button.g.s) th:nth-child(8), .card.tw table:has(button.g.s) td:nth-child(8) { width: 95px; }   /* Due date */
-.card.tw table:has(button.g.s) th:nth-child(9), .card.tw table:has(button.g.s) td:nth-child(9) { width: 90px; }   /* Update (foto) */
-.card.tw table:has(button.g.s) th:nth-child(10), .card.tw table:has(button.g.s) td:nth-child(10) { width: 80px; } /* Status */
-.card.tw table:has(button.g.s) th:nth-child(11), .card.tw table:has(button.g.s) td:nth-child(11) { width: 75px; } /* Aksi */
+.card.tw table.finding-table th:nth-child(1), .card.tw table.finding-table td:nth-child(1) { width: 80px; }   /* Dept */
+.card.tw table.finding-table th:nth-child(2), .card.tw table.finding-table td:nth-child(2) { width: 80px; }  /* Bagian */
+.card.tw table.finding-table th:nth-child(3), .card.tw table.finding-table td:nth-child(3) { width: 90px; }   /* Temuan (foto) */
+.card.tw table.finding-table th:nth-child(4), .card.tw table.finding-table td:nth-child(4) { width: 140px; }  /* Keterangan */
+.card.tw table.finding-table th:nth-child(5), .card.tw table.finding-table td:nth-child(5) { width: 120px; }  /* Perbaikan */
+.card.tw table.finding-table th:nth-child(6), .card.tw table.finding-table td:nth-child(6) { width: 130px; }   /* 5R / K3 */
+.card.tw table.finding-table th:nth-child(7), .card.tw table.finding-table td:nth-child(7) { width: 85px; }   /* PIC */
+.card.tw table.finding-table th:nth-child(8), .card.tw table.finding-table td:nth-child(8) { width: 95px; }   /* Due date */
+.card.tw table.finding-table th:nth-child(9), .card.tw table.finding-table td:nth-child(9) { width: 90px; }   /* Update (foto) */
+.card.tw table.finding-table th:nth-child(10), .card.tw table.finding-table td:nth-child(10) { width: 80px; } /* Status */
+.card.tw table.finding-table th:nth-child(11), .card.tw table.finding-table td:nth-child(11) { width: 75px; } /* Aksi */
 
 /* Grid KPI Card & Layout Responsif */
 .grid.g5 {
@@ -129,11 +129,70 @@ table th, table td {
 /* Penyesuaian Media Queries untuk Layar Kecil / Mobile */
 @media (max-width: 768px) {
   .grid.g4, .grid.g5, .grid.g3, .grid.g2 {
-    grid-template-columns: 1fr !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .grid.compact-filter-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 6px 10px;
+  }
+
+  .compact-filter-card {
+    padding: 10px 12px;
+    margin-bottom: 10px;
+  }
+
+  .compact-filter-grid label {
+    margin: 3px 0 2px;
+    font-size: 11px;
+  }
+
+  .compact-filter-grid select {
+    min-height: 40px;
+    padding: 6px 8px;
+    font-size: 13px;
+  }
+
+  .compact-filter-reset {
+    margin-top: 6px !important;
+  }
+
+  .finding-overdue-alert {
+    padding: 7px 10px;
+    margin-bottom: 8px;
+    gap: 6px;
+    font-size: 12px;
+  }
+
+  .finding-overdue-alert .btn {
+    min-height: 34px;
+    padding: 6px 10px;
+  }
+
+  .grid > * {
+    min-width: 0;
+  }
+
+  .tabs {
+    width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .tabs button {
+    flex: 0 0 auto;
+    min-height: 44px;
+    white-space: nowrap;
+  }
+
+  .tw {
+    -webkit-overflow-scrolling: touch;
   }
 }
 /* Tabel Temuan: chip Poin panjang boleh turun baris, teks tidak saling menimpa, bisa digeser di layar sempit */
 .chipw { white-space: normal !important; display: inline-block; max-width: 100%; line-height: 1.35; word-break: break-word; border-radius: 12px; }
-.card.tw table:has(button.g.s) { min-width: 1150px; }
-.card.tw table:has(button.g.s) td { overflow-wrap: anywhere; vertical-align: top; }
+.card.tw table.finding-table { min-width: 1150px; }
+.card.tw table.finding-table td { word-wrap: break-word; overflow-wrap: anywhere; vertical-align: top; }
 .qsub { color: #6c7a92; font-size: 11px; margin-top: 3px; line-height: 1.35; }

@@ -4,51 +4,441 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Patrol 5R & K3</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/she-logo.svg">
   <link rel="stylesheet" href="../css/style.css">
   <link rel="stylesheet" href="../css/layout.css">
   <link rel="stylesheet" href="../css/theme.css">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    .patrol-page .top {
+      position: -webkit-sticky;
+      position: sticky;
+      -webkit-backdrop-filter: blur(8px);
+    }
+
+    .patrol-page .wrap {
+      width: 100% !important;
+      max-width: 100% !important;
+      min-width: 0;
+      padding: 16px clamp(10px, 2.5vw, 24px);
+    }
+
+    .patrol-page #v,
+    .patrol-page .card,
+    .patrol-page .grid > * {
+      min-width: 0;
+    }
+
+    .patrol-page .tw {
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior-x: contain;
+    }
+
+    .patrol-page .sumbar {
+      position: -webkit-sticky;
+      position: sticky;
+    }
+
+    .patrol-page .patrol-dashboard-charts {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .patrol-page .patrol-dashboard-charts .card {
+      margin-bottom: 14px;
+    }
+
+    @media (max-width: 900px) {
+      .patrol-page .patrol-dashboard-charts {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    .patrol-page .patrol-export-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 38px;
+      padding: 7px 14px;
+      border: 1px solid #c9dcff;
+      border-radius: 10px;
+      background: #eaf2ff !important;
+      color: #1e3a8a;
+      box-shadow: none;
+      font-size: 13px;
+      font-weight: 600;
+      line-height: 1;
+      white-space: nowrap;
+    }
+
+    .patrol-page .patrol-export-btn:hover {
+      background: #dceaff !important;
+      border-color: #b7d0ff;
+      box-shadow: none;
+      transform: translateY(-1px);
+    }
+
+    .patrol-page .patrol-export-btn svg {
+      width: 17px;
+      height: 17px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .patrol-page .history-tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--bd);
+    }
+
+    .patrol-page .history-tab {
+      min-height: 38px;
+      padding: 7px 14px;
+      border: 1px solid var(--bd);
+      border-radius: 9px;
+      background: #fff;
+      color: var(--tx);
+      font-weight: 600;
+    }
+
+    .patrol-page .history-tab.active {
+      border-color: #2563eb;
+      background: #2563eb;
+      color: #fff;
+    }
+
+    .patrol-page .history-summary-table {
+      width: 100%;
+      min-width: 680px;
+      border-collapse: collapse;
+      text-align: center;
+      border: 2px solid #475569;
+    }
+
+    .patrol-page .history-summary-table th,
+    .patrol-page .history-summary-table td {
+      border: 1px solid #64748b !important;
+      padding: 8px 10px !important;
+    }
+
+    .patrol-page .history-summary-table th {
+      font-weight: 700;
+      text-align: center;
+      border-color: #475569;
+    }
+
+    .patrol-page .history-summary-table thead tr:last-child th {
+      border-bottom: 2px solid #475569 !important;
+    }
+
+    .patrol-page .history-summary-table .history-dept-cell {
+      border-left: 1px solid #475569 !important;
+      border-right: 1px solid #475569 !important;
+    }
+
+    .patrol-page .history-summary-table tbody td:first-child {
+      width: 52px;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .patrol-page .history-summary-table td:nth-child(2) {
+      text-align: left;
+      font-weight: 700;
+    }
+
+    .patrol-page .history-summary-table td:nth-child(n+3) {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .patrol-page .history-summary-table .history-average {
+      font-weight: 700;
+    }
+
+    .patrol-page .history-summary-table .history-average td {
+      border-top: 2px solid #475569;
+    }
+
+    .patrol-page .history-summary-table .history-average td:first-child {
+      width: auto;
+      text-align: left;
+      white-space: nowrap;
+    }
+
+    .patrol-page .history-summary-table .history-overall {
+      background: #ffff00;
+      border: 2px solid #475569 !important;
+    }
+
+    .patrol-page .history-summary-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+      align-items: start;
+      gap: 14px;
+    }
+
+    .patrol-page .history-summary-layout > .card {
+      min-width: 0;
+      margin-bottom: 0;
+    }
+
+    .patrol-page .history-summary-chart h3 {
+      margin: 0 0 12px;
+      font-size: 14px;
+    }
+
+    @media (max-width: 1000px) {
+      .patrol-page .history-summary-layout {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    @media (min-width: 761px) {
+      .patrol-page .history-summary-table {
+        width: fit-content;
+        min-width: 0;
+        max-width: 100%;
+        margin: 0 auto;
+      }
+
+      .patrol-page .history-summary-table th,
+      .patrol-page .history-summary-table td {
+        padding: 6px 8px !important;
+        font-size: 12px;
+      }
+
+      .patrol-page .history-summary-table tbody td:first-child {
+        width: 42px;
+      }
+    }
+
+    @media (max-width: 760px) {
+      .patrol-page .top {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto auto;
+        gap: 8px;
+        padding: 8px 12px;
+      }
+
+      .patrol-page .top > a {
+        grid-column: 1;
+        grid-row: 1;
+        min-height: 44px;
+        display: inline-flex;
+        align-items: center;
+      }
+
+      .patrol-page .top-brand {
+        grid-column: 2;
+        grid-row: 1;
+      }
+
+      .patrol-page .top .theme-toggle {
+        grid-column: 3;
+        grid-row: 1;
+        min-height: 44px;
+        padding: 0;
+      }
+
+      .patrol-page .top > .btn.g.s:last-child {
+        grid-column: 4;
+        grid-row: 1;
+        min-height: 44px;
+        display: inline-flex;
+        align-items: center;
+        padding: 6px 9px;
+      }
+
+      .patrol-page .top .u {
+        grid-column: 1 / -1;
+        grid-row: 2;
+        justify-self: start;
+        max-width: 100%;
+        overflow-wrap: anywhere;
+      }
+
+      .patrol-page .tabs {
+        width: 100%;
+        max-width: 100%;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior-x: contain;
+        scrollbar-width: none;
+        touch-action: pan-x;
+      }
+
+      .patrol-page .tabs::-webkit-scrollbar {
+        display: none;
+      }
+
+      .patrol-page .tabs button {
+        flex: 0 0 auto;
+        min-height: 44px;
+        white-space: nowrap;
+      }
+
+      .patrol-page .btn {
+        min-height: 44px;
+      }
+
+      .patrol-page .card {
+        padding: 14px;
+      }
+
+      .patrol-page .patrol-dashboard-charts {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .patrol-page .card.kpi {
+        padding: 12px !important;
+      }
+
+      .patrol-page .patrol-period-bar {
+        flex-wrap: wrap;
+      }
+
+      .patrol-page .patrol-period-bar select {
+        flex: 1 1 140px;
+        width: min(200px, 100%) !important;
+      }
+
+      .patrol-page .patrol-period-bar > span {
+        width: 100%;
+        margin-left: 0 !important;
+        justify-content: flex-start;
+      }
+
+      .patrol-page .grid.g5 {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+      }
+
+      .patrol-page .grid.g5 > :last-child:nth-child(odd) {
+        grid-column: 1 / -1;
+      }
+
+      .patrol-page .scale {
+        flex-wrap: wrap;
+      }
+
+      .patrol-page .scale span {
+        width: 44px;
+        height: 44px;
+      }
+
+      .patrol-page .card input,
+      .patrol-page .card select,
+      .patrol-page .card textarea {
+        font-size: 16px;
+        min-height: 44px;
+      }
+
+      .patrol-page .sumbar {
+        top: 104px;
+      }
+    }
+
+    @media (max-width: 380px) {
+      .patrol-page .top {
+        grid-template-columns: auto minmax(0, 1fr) auto;
+      }
+
+      .patrol-page .top .theme-toggle {
+        grid-column: 3;
+        grid-row: 1;
+      }
+
+      .patrol-page .top > .btn.g.s:last-child {
+        grid-column: 3;
+        grid-row: 2;
+      }
+
+      .patrol-page .top .u {
+        grid-column: 1 / 3;
+        grid-row: 2;
+        align-self: center;
+      }
+
+      .patrol-page .sumbar {
+        top: 148px;
+      }
+    }
+  </style>
+  <script src="../js/storage.js"></script>
+  <script src="../js/theme.js"></script>
 </head>
-<body>
+<body class="patrol-page">
   <div class="wrap">
     <div class="tabs" id="tabs"></div>
     <div id="v"></div>
   </div>
 
   <script src="../js/data.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="../js/permissions.js"></script>
   <script src="../js/store.js"></script>
+  <script src="../js/patrol-config.js"></script>
   <script src="../js/ui.js"></script>
   <script src="../js/xlsx-lite.js"></script>
   <script src="../js/report.js"></script>
   <script>
-    guard();
+    if (!guard() || !guardModule('patrol5r')) throw new Error('Akses ditolak');
     let db = load();
-    topbar(`${moduleIcon('fa-broom')} Patrol 5R & K3`, true);
+    topbar('🧹 Patrol 5R & K3', true);
 
     const T = {
       dash: 'Dashboard',
       new: 'Input Patroli',
-      hist: 'Riwayat',
+      hist: 'Riwayat Inspeksi',
       find: 'Temuan',
+      pic: 'PIC Area',
       jad: 'Jadwal Patroli',
       rule: 'Ketentuan Penilaian',
       form: 'Kelola Form'
     };
 
-    const months = () => [...new Set(db.p5.map(x => x.date.slice(0, 7)))].sort();
-    let tab = 'dash', month = '', dept = DEPTS[0];
+    const patrolRecords = () => db.p5.filter(x => canViewData(me(), x, 'patrol5r', db));
+    const patrolAreas = () => getAreas(db).filter(area => canViewData(me(), { bag: area.id }, 'patrol5r', db));
+    const patrolDepts = () => [...new Set(patrolAreas().map(area => area.d))];
+    const corePatrolFields = new Set(PATROL_CORE_FIELD_KEYS);
+    const canManagePatrol = () => canManageModule(me(), 'patrol5r');
+    const canInputPatrol = () => canManagePatrol() || hasRole(me(), 'supervisor', db);
+    const picOnly = () => {
+      const roles = normalizeRoles(me());
+      return roles.length === 1 && roles[0] === 'pic_area';
+    };
+    const picName = areaId => {
+      const assigned = modulePicAssignments(db, 'patrol5r')[areaId], user = db.users.find(account => account.nik === assigned);
+      return user ? user.nama : assigned || '';
+    };
+    const months = () => [...new Set(patrolRecords().map(x => x.date.slice(0, 7)))].sort();
+    let tab = 'dash', month = '', dept = getDepts(db)[0], picAreaDepartment = '';
 
-    const rAvg = (x, r) => mean(x.sc[r] || []),
-          allAvg = x => mean(R5.flatMap(r => x.sc[r] || []));
+    const scoreValues = values => values.filter(value => value != null && value !== 'NA' && value !== '' && Number.isFinite(Number(value))).map(Number),
+          rAvg = (x, r) => mean(scoreValues(x.sc[r] || [])),
+          allAvg = x => mean(scoreValues(R5.flatMap(r => x.sc[r] || [])));
+    const patrolDeptColor = department => DCOL[department] || bcol(department);
 
     const cc = v => 'c' + Math.max(1, Math.min(5, Math.round(v))),
           f1 = v => v == null ? '-' : v.toFixed(1);
 
     function go(t) {
+      if (picOnly() && !['hist', 'find'].includes(t)) { alert('Akses ditolak'); t = 'hist'; }
+      if (hasRole(me(), 'pic_area', db) && ['jad', 'rule'].includes(t)) { alert('Menu ini tidak tersedia untuk peran PIC Area.'); t = 'find'; }
+      if (t === 'new' && !canInputPatrol()) { alert('Akses ditolak'); t = 'dash'; }
+      if (t === 'pic' && !isAdmin()) { alert('Akses ditolak'); t = 'dash'; }
+      if (t === 'form' && !isAdmin()) { alert('Akses ditolak'); t = 'dash'; }
       tab = t;
-      tabs.innerHTML = Object.keys(T).filter(k => k !== 'form' || isAdmin()).map(k => `<button class="${k === t ? 'on' : ''}" onclick="go('${k}')">${T[k]}</button>`).join('');
-      if (t === 'form' && !isAdmin()) t = 'dash';
-      ({ dash, new: inp, hist, find, jad, rule, form: kform })[t]();
+      const visibleTabs = picOnly() ? ['hist', 'find'] : Object.keys(T).filter(k => !(hasRole(me(), 'pic_area', db) && ['jad', 'rule'].includes(k)));
+      tabs.innerHTML = visibleTabs.filter(k => (k !== 'new' || canInputPatrol()) && (!['form', 'pic'].includes(k) || isAdmin())).map(k => `<button class="${k === t ? 'on' : ''}" onclick="go('${k}')">${T[k]}</button>`).join('');
+      ({ dash, new: inp, hist, find, pic: picArea, jad, rule, form: kform })[t]();
     }
 
     function rows(arr) {
@@ -58,27 +448,29 @@
 
     // ---------- dashboard (default: semua periode)
     function dash() {
-      const L = db.p5.filter(x => !month || x.date.slice(0, 7) === month),
+      const areas = patrolAreas(), depts = patrolDepts();
+      if (!depts.includes(dept)) dept = depts[0] || '';
+      const L = patrolRecords().filter(x => !month || x.date.slice(0, 7) === month),
             tms = L.flatMap(x => x.tm),
-            cl = tms.filter(t => t.status === 'closed').length;
+            cl = tms.filter(t => ['selesai', 'terverifikasi'].includes(t.status)).length;
 
-      const D = DEPTS.map(d => rows(L.filter(x => AR(x.bag).d === d))),
+      const D = depts.map(d => rows(L.filter(x => AR(x.bag).d === d))),
             cats = [...R5, 'RATA-RATA'],
-            ov = mean(L.map(allAvg));
+            ov = mean(L.map(allAvg).filter(value => value != null));
 
-      const bgs = AREAS.filter(a => a.d === dept && L.some(x => x.bag === a.id)),
+      const bgs = areas.filter(a => a.d === dept && L.some(x => x.bag === a.id)),
             bgS = bgs.map(a => ({ name: a.b, color: bcol(a.b), values: rows(L.filter(x => x.bag === a.id)).slice(0, 6) }));
 
       const per = month ? ML(month) : 'Semua periode';
 
       v.innerHTML = `
-        <div style="display:flex;gap:10px;align-items:center;margin-bottom:14px">
+        <div class="patrol-period-bar" style="display:flex;gap:10px;align-items:center;margin-bottom:14px">
           <label style="margin:0;font-weight:600">Periode</label>
           <select style="width:200px;padding:5px 8px;border-radius:6px;border:1px solid #ccc" onchange="month=this.value;dash()">
             <option value="">Semua periode</option>
             ${months().map(m => `<option value="${m}" ${m === month ? 'selected' : ''}>${ML(m)}</option>`).join('')}
           </select>
-          <span style="margin-left:auto;display:flex;gap:8px"><button class="btn g s" onclick="openExport('excel',db.p5)">⬇ Excel</button><button class="btn g s" onclick="openExport('pdf',db.p5)">🖨 PDF</button></span>
+          <span style="margin-left:auto;display:flex;gap:8px"><button class="btn patrol-export-btn" onclick="openExport('excel',patrolRecords())"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v3h14v-3"/></svg>Excel</button><button class="btn patrol-export-btn" onclick="openExport('pdf',patrolRecords())"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v7H6zM18 12h.01"/></svg>PDF</button></span>
         </div>
         
         <div class="grid g5" style="margin-bottom:14px">
@@ -89,20 +481,22 @@
           <div class="card kpi"><b style="color:var(--bad, #d9534f)">${tms.filter(od).length}</b><span>Temuan overdue</span></div>
         </div>
 
-        <div class="card">
-          <h3 style="margin:0 0 14px 0;font-size:14px;font-weight:700">Nilai 5R & K3 per Departemen — ${per}</h3>
-          <div class="chart-container">
-            ${vbar(R5, DEPTS.map((d, i) => ({ name: d, color: DCOL[d], values: D[i].slice(0, 6) })))}
+        <div class="patrol-dashboard-charts">
+          <div class="card">
+            <h3 style="margin:0 0 14px 0;font-size:14px;font-weight:700">Nilai 5R & K3 per Departemen — ${per}</h3>
+            <div class="chart-container">
+              ${vbar(R5, depts.map((d, i) => ({ name: d, color: patrolDeptColor(d), values: D[i].slice(0, 6) })), { width: 640, height: 220 })}
+            </div>
           </div>
-        </div>
 
-        <div class="card">
-          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:14px">
-            <h3 style="margin:0;font-size:14px;font-weight:700">Nilai per Bagian — ${per}</h3>
-            <select style="width:220px;padding:5px 8px;border-radius:6px;border:1px solid #ccc" onchange="dept=this.value;dash()">${deptOpts(dept)}</select>
-          </div>
-          <div class="chart-container">
-            ${bgs.length ? vbar(R5, bgS) : '<div class="empty-chart-placeholder">Belum ada data patroli untuk departemen ini</div>'}
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:14px">
+              <h3 style="margin:0;font-size:14px;font-weight:700">Nilai per Bagian — ${per}</h3>
+              <select style="width:220px;padding:5px 8px;border-radius:6px;border:1px solid #ccc" onchange="dept=this.value;dash()">${depts.map(d => `<option ${d === dept ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select>
+            </div>
+            <div class="chart-container">
+              ${bgs.length ? vbar(R5, bgS, { width: 640, height: 220 }) : '<div class="empty-chart-placeholder">Belum ada data patroli untuk departemen ini</div>'}
+            </div>
           </div>
         </div>
 
@@ -114,14 +508,14 @@
                 <tr>
                   <th>No</th>
                   <th>Kriteria</th>
-                  ${DEPTS.map(d => `<th><i class="dot" style="background:${DCOL[d]}"></i>${d}</th>`).join('')}
+                  ${depts.map(d => `<th><i class="dot" style="background:${patrolDeptColor(d)}"></i>${esc(d)}</th>`).join('')}
                   <th>AVG</th>
                 </tr>
                 ${cats.map((c, i) => {
                   const vs = D.map(d => d[i]);
                   return `<tr style="${i == 6 ? 'font-weight:700' : ''}">
                     <td>${i < 6 ? i + 1 : ''}</td>
-                    <td>${c}</td>${vs.map(z => `<td>${f1(z)}</td>`).join('')}
+                    <td>${c}</td>${vs.map((z, j) => `<td style="border-left:2px solid ${patrolDeptColor(depts[j])}">${f1(z)}</td>`).join('')}
                     <td><b>${f1(mean(vs.filter(z => z != null)))}</b></td>
                   </tr>`;
                 }).join('')}
@@ -135,15 +529,15 @@
                 <tr>
                   <th>Departemen</th>
                   <th>Temuan</th>
-                  <th>Closed</th>
+                  <th>Selesai</th>
                   <th>%</th>
                   <th>Overdue</th>
                 </tr>
-                ${DEPTS.map(d => {
+                ${depts.map(d => {
                   const t = L.filter(x => AR(x.bag).d === d).flatMap(x => x.tm),
-                        c = t.filter(z => z.status === 'closed').length;
+                        c = t.filter(z => ['selesai', 'terverifikasi'].includes(z.status)).length;
                   return `<tr>
-                    <td><i class="dot" style="background:${DCOL[d]}"></i>${d}</td>
+                    <td style="border-left:3px solid ${patrolDeptColor(d)}"><i class="dot" style="background:${patrolDeptColor(d)}"></i>${d}</td>
                     <td>${t.length}</td>
                     <td>${c}</td>
                     <td>${t.length ? Math.round(c / t.length * 100) + '%' : '-'}</td>
@@ -158,14 +552,25 @@
 
     // ---------- input patroli: Departemen > Bagian > Form (otomatis)
     let dr = null;
-    const FN = { umum: 'Umum (Produksi)', putty: 'Putty / Dempul', fiber: 'Fiber', gudang: 'Gudang', office: 'Office' },
+    const FN = { umum: 'Umum (Produksi)', putty: 'Putty / Dempul', fiber: 'Fiber', gudang: 'Gudang', office: 'Office', ...(db.patrolFormNames || {}) },
           itm = id => itemsOf(dr.form).find(i => i.id === id);
 
     const lowFn = v => v <= 3,
           grpOf = id => itm(id).r,
           qText = id => itm(id).t;
 
+    function validPatrolDate(value) {
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value || '');
+      if (!m) return false;
+      const date = new Date(+m[1], +m[2] - 1, +m[3]);
+      return date.getFullYear() === +m[1] && date.getMonth() === +m[2] - 1 && date.getDate() === +m[3];
+    }
+
     function setLoc(d, b) {
+      if (!patrolAreas().some(area => area.id === b && area.d === d)) {
+        alert('Area patroli di luar scope pengguna.');
+        return;
+      }
       const nf = AR(b).f;
       if (nf !== dr.form && Object.keys(dr.sc).length && !confirm('Form penilaian untuk bagian ini berbeda. Nilai yang sudah diisi akan direset. Lanjut?')) {
         inp();
@@ -182,22 +587,29 @@
     }
 
     function inp() {
-      if (!dr) {
-        const a = AREAS[0];
-        dr = { date: today(), dept: a.d, bag: a.id, form: a.f, tim: 'A', sc: {}, tm: [] };
+      const allowedAreas = patrolAreas();
+      if (!allowedAreas.length) {
+        dr = null;
+        v.innerHTML = '<div class="card">Tidak ada area patroli dalam scope pengguna. Minta admin mengatur scope area terlebih dahulu.</div>';
+        return;
       }
+      if (!dr) {
+        const a = allowedAreas[0];
+        dr = { date: today(), dept: a.d, bag: a.id, form: a.f, tim: 'A', fields: {}, sc: {}, tm: [] };
+      }
+      if (!allowedAreas.some(area => area.id === dr.bag && area.d === dr.dept)) {
+        const a = allowedAreas[0];
+        dr = { date: today(), dept: a.d, bag: a.id, form: a.f, tim: 'A', fields: {}, sc: {}, tm: [] };
+      }
+      dr.fields = dr.fields || {};
       const its = itemsOf(dr.form);
 
       v.innerHTML = `
         <div class="card">
-          <div class="grid g4">
-            <div><label>Departemen</label><select onchange="setLoc(this.value,AREAS.find(a=>a.d===this.value).id)">${deptOpts(dr.dept)}</select></div>
-            <div><label>Bagian</label><select onchange="setLoc(AR(this.value).d,this.value)">${bagOpts(dr.dept,dr.bag)}</select></div>
-            <div><label>Tanggal</label><input type="date" value="${dr.date}" onchange="dr.date=this.value"></div>
-            <div><label>Tim</label><select onchange="dr.tim=this.value">${TIMS.map(t => `<option ${t === dr.tim ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
-          </div>
-          <p style="margin:14px 0 0">Form penilaian: <span class="chip">${FN[dr.form]}</span> <span style="color:var(--mut);font-size:12.5px">otomatis mengikuti bagian · Inspektur: <b>${me().nama}</b></span></p>
-          <p style="margin:6px 0 0;font-size:12px;color:var(--mut)">Skala: ${SCL.map((s, i) => `<b>${i + 1}</b>${s}`).join(' · ')} — nilai ≤3 wajib disertai temuan berfoto.</p>
+          <div class="grid g4">${PATROL_FORM_FIELDS.map(patrolFieldHtml).join('')}</div>
+          <p style="margin:14px 0 0">PIC area: <b>${esc(picName(dr.bag) || 'Belum diatur')}</b></p>
+          <p style="margin:6px 0 0">Form penilaian: <span class="chip">${FN[dr.form]}</span> <span style="color:var(--mut);font-size:12.5px">otomatis mengikuti bagian · Inspektur: <b>${esc(me().nama)}</b></span></p>
+          <p style="margin:6px 0 0;font-size:12px;color:var(--mut)">Skala: ${SCL.map((s, i) => `<b>${i + 1}</b>${s}`).join(' · ')} · NA: tidak berlaku dan tidak masuk perhitungan — nilai ≤3 wajib disertai temuan berfoto.</p>
         </div>
         <div class="sumbar" id="sum"></div>` +
         R5.map((r, ri) => `<div class="card"><h3 style="display:flex;justify-content:flex-start"><span>${ri + 1}. ${r}</span><span id="ra_${r}"></span></h3>${its.filter(i => i.r === r).map((i, k) => qrow(i.id, 'abcde'[k] + '.', i.t, '5')).join('')}</div>`).join('') +
@@ -205,6 +617,37 @@
 
       its.forEach(i => tmq(i.id));
       sum();
+    }
+
+    function patrolFieldValue(key) {
+      return ['date', 'dept', 'bag', 'tim'].includes(key) ? dr[key] || '' : dr.fields[key] ?? '';
+    }
+
+    function patrolFieldHtml(field) {
+      const value = patrolFieldValue(field.key), required = field.required ? 'required' : '',
+            change = `setPatrolField('${field.key}',this.value)`;
+      let control;
+      if (field.type === 'department') control = `<select ${required} onchange="${change}">${patrolDepts().map(dept => `<option value="${esc(dept)}" ${dept === value ? 'selected' : ''}>${esc(dept)}</option>`).join('')}</select>`;
+      else if (field.type === 'area') control = `<select ${required} onchange="${change}">${patrolAreas().filter(area => area.d === dr.dept).map(area => `<option value="${esc(area.id)}" ${area.id === value ? 'selected' : ''}>${esc(area.b)}</option>`).join('')}</select>`;
+      else if (field.type === 'team') control = `<select ${required} onchange="${change}">${TIMS.map(t => `<option value="${esc(t)}" ${t === value ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
+      else if (field.type === 'select') control = `<select ${required} onchange="${change}"><option value="" disabled ${value ? '' : 'selected'}>Pilih ${esc(field.label)}</option>${(field.options || []).map(o => {
+        const option = typeof o === 'string' ? { value: o, label: o } : o;
+        return `<option value="${esc(option.value)}" ${String(option.value) === String(value) ? 'selected' : ''}>${esc(option.label)}</option>`;
+      }).join('')}</select>`;
+      else {
+        const type = ['date', 'number', 'text'].includes(field.type) ? field.type : 'text';
+        control = `<input type="${type}" value="${esc(value)}" ${required} onchange="${change}">`;
+      }
+      return `<div><label>${esc(field.label)}${field.required ? ' *' : ''}</label>${control}</div>`;
+    }
+
+    function setPatrolField(key, value) {
+      if (key === 'dept') {
+        const area = patrolAreas().find(a => a.d === value);
+        if (area) setLoc(value, area.id);
+      } else if (key === 'bag') setLoc(AR(value).d, value);
+      else if (['date', 'tim'].includes(key)) dr[key] = value;
+      else dr.fields[key] = value;
     }
 
     function scores() {
@@ -220,26 +663,39 @@
 
     function sum() {
       const { sc } = scores(),
-            a = mean(R5.flatMap(r => sc[r] || []));
+            a = mean(scoreValues(R5.flatMap(r => sc[r] || [])));
 
       R5.forEach(r => {
         const e = document.getElementById('ra_' + r),
-              m = mean(sc[r] || []);
+              m = mean(scoreValues(sc[r] || []));
         if (e) e.innerHTML = m != null ? `<span class="chip ${cc(m)}">${m.toFixed(1)}</span>` : '';
       });
 
       document.getElementById('sum').innerHTML = `
         <span>Nilai akhir</span><b>${a != null ? (Math.round(a * 10) / 10).toFixed(1) : '-'}</b>
         ${a != null ? `<span class="chip">${kat(a)}</span>` : ''}
-        <span style="margin-left:auto;opacity:.8;font-size:12px">${R5.map(r => r + ' ' + f1(mean(sc[r] || []))).join(' · ')}</span>`;
+        <span style="margin-left:auto;opacity:.8;font-size:12px">${R5.map(r => r + ' ' + f1(mean(scoreValues(sc[r] || [])))).join(' · ')}</span>`;
     }
 
     function sv() {
+      const formFields = PATROL_FORM_FIELDS;
+      const missingField = formFields.find(f => f.required && !String(patrolFieldValue(f.key)).trim());
+      if (!canInputPatrol()) return alert('Akses ditolak');
+      if (!patrolAreas().some(area => area.id === dr.bag && area.d === dr.dept)) return alert('Area patroli di luar scope pengguna.');
+      if (missingField) return alert('Kolom wajib diisi: ' + missingField.label);
+      if (!validPatrolDate(dr.date)) return alert('Tanggal patroli tidak valid.');
+      const pic = picName(dr.bag);
+      if (!pic || !pic.trim()) return alert('PIC untuk area ini belum diatur. Minta admin menetapkan PIC terlebih dahulu.');
       const { sc, miss } = scores();
       if (miss) return alert('Belum dinilai:\n' + miss.t);
       const e = chkTm(itemsOf(dr.form).map(i => i.id), id => id);
       if (e) return alert(e);
-      db.p5.push({ id: uid(), date: dr.date, bag: dr.bag, form: dr.form, tim: dr.tim, by: me().nama, sc, tm: packTm() });
+      db.p5.push({
+        id: uid(), date: dr.date, dept: dr.dept, bag: dr.bag, pic, form: dr.form, tim: dr.tim,
+        fields: { ...dr.fields },
+        fieldLabels: Object.fromEntries(formFields.map(field => [field.key, field.label])),
+        by: me().nama, sc, tm: packTm()
+      });
       if (!save(db)) {
         db.p5.pop();
         return;
@@ -251,33 +707,167 @@
 
     // ---------- riwayat
     let hf = { from: '', to: '', dept: '', bag: '' };
+    let historyTab = 'summary';
+
+    function historySummaryData(records) {
+      const departments = patrolDepts().filter(department => records.some(record => AR(record.bag).d === department));
+      records.forEach(record => {
+        const department = AR(record.bag).d || 'Tanpa departemen';
+        if (!departments.includes(department)) departments.push(department);
+      });
+      const scores = departments.map(department => rows(records.filter(record => (AR(record.bag).d || 'Tanpa departemen') === department))),
+        criterionAverages = R5.map((criterion, index) => mean(scores.map(score => score[index]).filter(value => value != null))),
+        departmentAverages = scores.map(score => score[R5.length]);
+      return {
+        departments,
+        scores,
+        criterionAverages,
+        departmentAverages,
+        overallAverage: mean(departmentAverages.filter(value => value != null))
+      };
+    }
+
+    function historySummaryHtml(records) {
+      if (!records.length) return '<div class="card">Belum ada data inspeksi untuk ditampilkan.</div>';
+      const summary = historySummaryData(records), scoreText = score => score == null ? '-' : score.toFixed(2).replace('.', ','),
+        chartSeries = summary.departments.map((department, index) => ({
+          name: department,
+          color: patrolDeptColor(department),
+          values: summary.scores[index].slice(0, R5.length)
+        }));
+      return `<div class="history-summary-layout">
+        <div class="card tw">
+          <div style="color:var(--mut);margin-bottom:8px">${records.length} patroli</div>
+          <table class="history-summary-table"><thead>
+            <tr><th rowspan="2">NO</th><th rowspan="2">KRITERIA</th><th colspan="${summary.departments.length}">DEPT</th><th rowspan="2">AVG</th></tr>
+            <tr>${summary.departments.map(department => `<th class="history-dept-cell">${esc(department)}</th>`).join('')}</tr>
+          </thead><tbody>
+            ${R5.map((criterion, index) => `<tr><td>${index + 1}</td><td>${esc(criterion)}</td>${summary.scores.map(scores => `<td class="history-dept-cell">${scoreText(scores[index])}</td>`).join('')}<td>${scoreText(summary.criterionAverages[index])}</td></tr>`).join('')}
+            <tr class="history-average"><td colspan="2">RATA-RATA</td>${summary.departmentAverages.map(score => `<td class="history-dept-cell">${scoreText(score)}</td>`).join('')}<td class="history-overall">${scoreText(summary.overallAverage)}</td></tr>
+          </tbody></table>
+        </div>
+        <div class="card history-summary-chart">
+          <h3>Grafik Nilai per Kriteria</h3>
+          ${vbar(R5, chartSeries, {
+            width: 640,
+            height: 300,
+            max: 5,
+            step: .5,
+            fmt: score => score.toFixed(2).replace('.', ','),
+            yfmt: score => score.toFixed(1).replace('.', ',')
+          })}
+        </div>
+      </div>`;
+    }
+
+    function setHistoryTab(nextTab) {
+      if (!['summary', 'detail'].includes(nextTab)) return;
+      historyTab = nextTab;
+      hist();
+    }
 
     function hist() {
-      const L = db.p5.filter(x => fmatch(hf, x)).sort((a, b) => b.date.localeCompare(a.date));
-      v.innerHTML = fbar(hf, 'hf', 'hist()', { dates: true }) + `
+      const historyTabs = `<div class="history-tabs" role="tablist">
+        <button type="button" class="history-tab ${historyTab === 'summary' ? 'active' : ''}" role="tab" aria-selected="${historyTab === 'summary'}" onclick="setHistoryTab('summary')">Rekap Keseluruhan</button>
+        <button type="button" class="history-tab ${historyTab === 'detail' ? 'active' : ''}" role="tab" aria-selected="${historyTab === 'detail'}" onclick="setHistoryTab('detail')">Detail Inspeksi</button>
+      </div>`;
+      if (historyTab === 'summary') {
+        v.innerHTML = historyTabs + historySummaryHtml(patrolRecords());
+        return;
+      }
+      const L = patrolRecords().filter(x => fmatch(hf, x)).sort((a, b) => b.date.localeCompare(a.date));
+      const coreLabels = Object.fromEntries(PATROL_FORM_FIELDS.map(field => [field.key, field.label]));
+      const historyFields = new Map();
+      L.forEach(record => Object.keys(record.fields || {}).forEach(key => {
+        if (!historyFields.has(key)) {
+          const label = record.fieldLabels && record.fieldLabels[key];
+          historyFields.set(key, label || key);
+        }
+      }));
+      const extraFields = [...historyFields.entries()].map(([key, label]) => ({ key, label }));
+      v.innerHTML = historyTabs + fbar(hf, 'hf', 'hist()', { dates: true, areas: patrolAreas(), compact: true }) + `
         <div class="card tw">
           <div style="color:var(--mut);margin-bottom:8px">${L.length} patroli</div>
           <table>
             <tr>
-              <th>Tanggal</th><th>Departemen</th><th>Bagian</th><th>Form</th><th>Tim</th>
+              <th>${esc(coreLabels.date)}</th><th>${esc(coreLabels.dept)}</th><th>${esc(coreLabels.bag)}</th><th>PIC Area</th><th>Form</th><th>${esc(coreLabels.tim)}</th>
+              ${extraFields.map(f => `<th>${esc(f.label)}</th>`).join('')}
               ${R5.map(r => `<th>${r}</th>`).join('')}
               <th>Nilai</th><th>Temuan</th><th></th>
             </tr>
             ${L.map(x => {
               const a = allAvg(x), g = AR(x.bag);
               return `<tr>
-                <td>${x.date}</td><td>${g.d}</td><td>${g.b}</td><td>${FN[x.form]}</td><td>${x.tim}</td>${R5.map(r => `<td>${f1(rAvg(x, r))}</td>`).join('')}
-                <td><span class="chip ${cc(a)}">${f1(a)} ·${kat(a)}</span></td>
+                <td>${x.date}</td><td>${g.d}</td><td>${g.b}</td><td>${esc(x.pic || picName(x.bag) || '-')}</td><td>${FN[x.form]}</td><td>${esc(x.tim || '-')}</td>${extraFields.map(f => `<td>${esc(x.fields && x.fields[f.key] != null ? x.fields[f.key] : '-')}</td>`).join('')}${R5.map(r => `<td>${f1(rAvg(x, r))}</td>`).join('')}
+                <td>${a == null ? '-' : `<span class="chip ${cc(a)}">${f1(a)} · ${kat(a)}</span>`}</td>
                 <td>${x.tm.length}</td>
-                <td>${isAdmin() ? `<button class="btn r s" onclick="del('${x.id}')">Hapus</button>` : ''}</td>
+                <td>${canManagePatrol() ? `<button class="btn r s" onclick="del('${x.id}')">Hapus</button>` : ''}</td>
               </tr>`;
-            }).join('') || '<tr><td colspan=14>Tidak ada data</td></tr>'}
+            }).join('') || `<tr><td colspan="${15 + extraFields.length}">Tidak ada data</td></tr>`}
           </table>
         </div>`;
     }
 
+    function picAreaGroups() {
+      const grouped = new Map();
+      getAreas(db).forEach(area => {
+        if (!grouped.has(area.d)) grouped.set(area.d, []);
+        grouped.get(area.d).push(area);
+      });
+      return [...grouped.entries()].map(([department, areas]) => ({
+        department,
+        areas: areas.sort((a, b) => a.b.localeCompare(b.b, 'id'))
+      })).sort((a, b) => a.department.localeCompare(b.department, 'id'));
+    }
+
+    function selectPicAreaGroup(department) {
+      picAreaDepartment = department;
+      picArea();
+    }
+
+    function picArea() {
+      if (!isAdmin()) return go('dash');
+      const pics = modulePicAssignments(db, 'patrol5r'), picUsers = db.users.filter(user => normalizeRoles(user).includes('pic_area')), groups = picAreaGroups();
+      if (!groups.some(group => group.department === picAreaDepartment)) picAreaDepartment = groups[0]?.department || '';
+      const group = groups.find(item => item.department === picAreaDepartment);
+      v.innerHTML = `<div class="card">
+        <h3>PIC area Patrol 5R</h3>
+        <p style="color:var(--mut)">Pilih grup area untuk menetapkan PIC. Penugasan tidak mengubah PIC di modul lain.</p>
+        ${picUsers.length ? '' : '<p class="user-hint">Tambahkan pengguna dengan peran PIC Area terlebih dahulu di Manajemen User.</p>'}
+      </div>
+      <div class="pic-area-workspace">
+        <aside class="card pic-area-sidebar">
+          <div class="pic-area-sidebar-head"><h3>Grup area</h3><span class="pic-area-count">${getAreas(db).length} area</span></div>
+          <div class="pic-area-groups">${groups.map(item => `<button class="pic-area-group ${item.department === picAreaDepartment ? 'active' : ''}" data-department="${esc(item.department)}" aria-current="${item.department === picAreaDepartment ? 'true' : 'false'}" onclick="selectPicAreaGroup(this.dataset.department)">
+            <span class="pic-area-group-label"><span>${esc(item.department || 'Tanpa bagian')}</span><span class="pic-area-count">${item.areas.length} area</span></span>
+          </button>`).join('') || '<p style="color:var(--mut)">Belum ada area.</p>'}</div>
+        </aside>
+        <section class="card pic-area-main">
+          <div class="pic-area-main-head"><div><h3>${esc(group ? group.department || 'Tanpa bagian' : 'Daftar area')}</h3><p>${group ? `${group.areas.length} area pada grup ini.` : 'Belum ada grup area.'}</p></div></div>
+          <div class="tw"><table><thead><tr><th>Area</th><th>PIC</th></tr></thead><tbody>
+            ${group ? group.areas.map(area => `<tr><td>${esc(area.b)}</td><td><select aria-label="PIC ${esc(area.b)}" onchange="setPatrolPic('${esc(area.id)}',this.value)" ${picUsers.length ? '' : 'disabled'}>
+              <option value="">Pilih PIC</option>${picUsers.map(user => `<option value="${esc(user.nik)}" ${pics[area.id] === user.nik ? 'selected' : ''}>${esc(user.nama)}</option>`).join('')}
+            </select></td></tr>`).join('') : '<tr><td colspan="2">Belum ada area untuk ditampilkan.</td></tr>'}
+          </tbody></table></div>
+        </section>
+      </div>`;
+    }
+
+    function setPatrolPic(areaId, picId) {
+      if (!isAdmin()) return alert('Akses ditolak');
+      if (!getAreas(db).some(area => area.id === areaId)) return alert('Area tidak ditemukan.');
+      if (picId && !db.users.some(user => user.nik === picId && normalizeRoles(user).includes('pic_area'))) return alert('Pilih pengguna dengan peran PIC Area.');
+      db.moduleAreaPics = db.moduleAreaPics || {};
+      const previous = { ...modulePicAssignments(db, 'patrol5r') };
+      db.moduleAreaPics.patrol5r = { ...previous };
+      if (picId) db.moduleAreaPics.patrol5r[areaId] = picId;
+      else delete db.moduleAreaPics.patrol5r[areaId];
+      if (!save(db)) db.moduleAreaPics.patrol5r = previous;
+      picArea();
+    }
+
     function del(id) {
-      if (!isAdmin()) return;
+      if (!canManagePatrol()) return alert('Akses ditolak');
       if (confirm('Hapus patroli ini beserta temuannya?')) {
         db.p5 = db.p5.filter(x => x.id !== id);
         save(db);
@@ -287,7 +877,7 @@
 
     // ---------- temuan
     function find() {
-      temuanTab({ el: v, get: () => db.p5.flatMap(x => x.tm.map(t => ({ x, t }))), grp: '5R', save: () => save(db), redo: find });
+      temuanTab({ moduleId: 'patrol5r', el: v, get: () => patrolRecords().flatMap(x => x.tm.map(t => ({ x, t }))), grp: '5R', results: x => R5.map(r => ({ label: r, value: f1(rAvg(x, r)) })), data: db, areas: patrolAreas(), save: () => save(db), redo: find });
     }
 
     // ---------- jadwal patroli tahunan (admin dapat mengubah tahun & personil)
@@ -354,11 +944,61 @@
       if (!isAdmin()) return go('dash');
       if (!eg) eg = clone(TPL[ek].g);
       v.innerHTML = `<div class="card"><label style="margin-top:0">Pilih form penilaian yang diedit</label>
-        <div class="seg">${Object.keys(TPL).map(k => `<button class="${k === ek ? 'on' : ''}" onclick="kpick('${k}')">${FN[k]}<small>${AREAS.filter(a => a.f === k).length} bagian</small></button>`).join('')}</div>
-        <p style="margin:10px 0 0;color:var(--mut);font-size:12.5px">Dipakai oleh: ${AREAS.filter(a => a.f === ek).map(a => a.d + ' › ' + a.b).join(', ')}</p>
+        <div class="seg">${Object.keys(TPL).map(k => `<button class="${k === ek ? 'on' : ''}" onclick="kpick('${k}')">${FN[k]}<small>${getAreas(db).filter(a => a.f === k).length} bagian</small></button>`).join('')}</div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn g s" onclick="addPatrolDivision()">+ Tambah Divisi</button><span style="font-size:12px;color:var(--mut)">Template baru menyalin pertanyaan dari form yang sedang dipilih.</span></div>
+        <p style="margin:10px 0 0;color:var(--mut);font-size:12.5px">Dipakai oleh: ${getAreas(db).filter(a => a.f === ek).map(a => a.d + ' › ' + a.b).join(', ')}</p>
+        <div style="display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap;margin-top:12px"><div style="flex:1;min-width:220px"><label for="patrolDivisionArea">Tambahkan bagian ke ${esc(FN[ek])}</label><select id="patrolDivisionArea"><option value="">Pilih bagian</option>${getAreas(db).filter(area => area.f !== ek).map(area => `<option value="${esc(area.id)}">${esc(area.d)} · ${esc(area.b)}${FN[area.f] ? ` (saat ini: ${esc(FN[area.f])})` : ''}</option>`).join('')}</select></div><button class="btn g s" onclick="assignPatrolDivision()">Terapkan ke bagian</button></div>
         <p style="margin:6px 0 0;color:var(--mut);font-size:12.5px">Ubah, tambah, hapus, atau urutkan pernyataan di tiap kategori. Perubahan berlaku untuk patroli berikutnya; riwayat lama tidak berubah. Enam kategori (Ringkas–K3) tetap, minimal 1 pertanyaan per kategori.</p></div>`
         + R5.map((r, ri) => `<div class="card"><h3>${ri + 1}. ${r}</h3>${eg[r].map((t, i) => `<div class="row"><span class="tg">${'abcdefghijklmnop'[i] || i + 1}.</span><input value="${esc(t)}" oninput="eg['${r}'][${i}]=this.value"><button class="btn g s" onclick="kmv('${r}',${i},-1)">↑</button><button class="btn g s" onclick="kmv('${r}',${i},1)">↓</button><button class="btn r s" onclick="kdel('${r}',${i})">×</button></div>`).join('')}<button class="btn g s" onclick="eg['${r}'].push('');kform()">+ Pertanyaan</button></div>`).join('')
         + `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" onclick="ksave()">Simpan perubahan</button><button class="btn g" onclick="eg=null;kform()">Batalkan perubahan</button><button class="btn g" onclick="kreset()">Kembalikan ke standar</button></div>`;
+    }
+    function addPatrolDivision() {
+      if (!isAdmin()) return alert('Akses ditolak');
+      if (dirty() && !confirm('Perubahan pada form yang sedang diedit belum disimpan dan tidak akan ikut tersimpan. Lanjutkan?')) return;
+      const name = prompt('Nama divisi / form penilaian baru:');
+      if (!name || !name.trim()) return;
+      const label = name.trim();
+      if (Object.values(FN).some(existing => existing.toLocaleLowerCase('id-ID') === label.toLocaleLowerCase('id-ID'))) return alert('Nama divisi sudah digunakan.');
+      const slug = label.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'divisi';
+      let key = `custom_${slug}`, suffix = 2;
+      while (TPL[key]) key = `custom_${slug}_${suffix++}`;
+      const questions = clone(TPL[ek].g);
+      db.patrolFormNames = { ...(db.patrolFormNames || {}), [key]: label };
+      db.tpl = { ...(db.tpl || {}), [key]: clone(questions) };
+      db.tplDefaults = { ...(db.tplDefaults || {}), [key]: clone(questions) };
+      TPL[key] = { name: label, g: clone(questions) };
+      TPL0[key] = clone(TPL[key]);
+      FN[key] = label;
+      if (!save(db)) {
+        delete db.patrolFormNames[key];
+        delete db.tpl[key];
+        delete db.tplDefaults[key];
+        delete TPL[key];
+        delete TPL0[key];
+        delete FN[key];
+        return;
+      }
+      ek = key;
+      eg = clone(questions);
+      dr = null;
+      kform();
+    }
+    function assignPatrolDivision() {
+      if (!isAdmin()) return alert('Akses ditolak');
+      if (dirty() && !confirm('Perubahan form yang belum disimpan akan hilang. Tetapkan bagian tanpa menyimpan perubahan ini?')) return;
+      const areaId = document.getElementById('patrolDivisionArea').value,
+        area = getAreas(db).find(item => item.id === areaId);
+      if (!area || area.f === ek) return alert('Pilih bagian yang valid.');
+      const previousForm = area.f;
+      if (!confirm(`Bagian "${area.d} · ${area.b}" akan menggunakan form "${FN[ek]}". Pertanyaan berlaku untuk patroli berikutnya. Lanjutkan?`)) return;
+      area.f = ek;
+      if (!save(db)) {
+        area.f = previousForm;
+        return;
+      }
+      dr = null;
+      eg = null;
+      kform();
     }
     function kpick(k) { if (dirty() && !confirm('Perubahan belum disimpan akan hilang. Lanjut?')) return; ek = k; eg = null; kform(); }
     function kmv(r, i, d) { const a = eg[r], j = i + d; if (j < 0 || j >= a.length) return; [a[i], a[j]] = [a[j], a[i]]; kform(); }
@@ -376,45 +1016,91 @@
     }
 
     // ---------- ketentuan
+    const DEFAULT_PATROL_RULES = {
+      generalItems: [
+        'Penilaian berdasarkan 15 poin pemeriksaan pada Form Penilaian 5R K3.',
+        'Pemeriksaan dilakukan pada area fokus sesuai jadwal pemantauan.',
+        'RINGKAS menggunakan jumlah temuan sesuai standar yang ditetapkan.',
+        'RAPI, RESIK, RAWAT, RAJIN, dan K3 dinilai berdasarkan persentase pemenuhan kondisi yang relevan.',
+        'Nilai akhir = rata-rata nilai yang berlaku, dibulatkan 1 angka di belakang koma; poin NA tidak masuk pembagi.'
+      ],
+      note: 'Di aplikasi, inspektur memilih nilai 1–5 atau NA (tidak berlaku) pada tiap butir. Butir NA tidak dihitung dalam nilai akhir maupun rata-rata.',
+      countRows: [[5, '0–2', 'Sangat Baik'], [4, '3–6', 'Baik'], [3, '7–10', 'Cukup'], [2, '11–15', 'Kurang'], [1, '>15', 'Sangat Kurang']],
+      percentRows: [[5, '100%', 'Sangat Baik'], [4, '75% – <100%', 'Baik'], [3, '50% – <75%', 'Cukup'], [2, '30% – <50%', 'Kurang'], [1, '<30%', 'Sangat Kurang']],
+      formula: '= (Jumlah kondisi yang sesuai ÷ Jumlah kondisi yang seharusnya dipenuhi pada area fokus) × 100%',
+      formulaNote: 'Mengikuti kondisi dan kebutuhan masing-masing area fokus; tidak menetapkan jumlah titik/objek yang sama untuk setiap line atau area.',
+      finalRows: [['4,5 – 5,0', 'Sangat Baik'], ['3,5 – 4,4', 'Baik'], ['2,5 – 3,4', 'Cukup'], ['1,5 – 2,4', 'Kurang'], ['1,0 – 1,4', 'Sangat Kurang']]
+    };
+    let ruleEditing = false, ruleDraft = null;
+    const patrolRules = () => ({ ...clone(DEFAULT_PATROL_RULES), ...clone(db.patrolRules || {}) });
+    const ruleTable = (headers, rows) => `<table style="max-width:560px"><tr>${headers.map(text => `<th>${esc(text)}</th>`).join('')}</tr>${rows.map(row => `<tr>${row.map(value => `<td>${esc(value)}</td>`).join('')}</tr>`).join('')}</table>`;
+    function ruleTableEditor(headers, rows, key) {
+      return `<table style="max-width:720px"><tr>${headers.map(text => `<th>${esc(text)}</th>`).join('')}</tr>${rows.map((row, rowIndex) => `<tr>${row.map((value, columnIndex) => `<td><input aria-label="${esc(headers[columnIndex])} baris ${rowIndex + 1}" data-rule-table="${key}" data-row="${rowIndex}" data-column="${columnIndex}" value="${esc(value)}"></td>`).join('')}</tr>`).join('')}</table>`;
+    }
+    function collectRuleDraft() {
+      const next = clone(ruleDraft);
+      document.querySelectorAll('[data-rule-field]').forEach(field => { next[field.dataset.ruleField] = field.value.trim() });
+      document.querySelectorAll('[data-rule-list]').forEach(field => { next[field.dataset.ruleList][Number(field.dataset.index)] = field.value.trim() });
+      document.querySelectorAll('[data-rule-table]').forEach(field => { next[field.dataset.ruleTable][Number(field.dataset.row)][Number(field.dataset.column)] = field.value.trim() });
+      return next;
+    }
+    function saveRules() {
+      if (!isAdmin()) return alert('Akses ditolak');
+      const next = collectRuleDraft();
+      const missing = [...next.generalItems, next.note, ...next.countRows.flat(), ...next.percentRows.flat(), next.formula, next.formulaNote, ...next.finalRows.flat()].some(value => !String(value).trim());
+      if (missing) return alert('Semua ketentuan harus diisi.');
+      const previous = db.patrolRules;
+      db.patrolRules = next;
+      if (!save(db)) { db.patrolRules = previous; return }
+      ruleEditing = false;
+      ruleDraft = null;
+      rule();
+    }
+    function cancelRuleEdit() {
+      if (JSON.stringify(collectRuleDraft()) !== JSON.stringify(ruleDraft) && !confirm('Batalkan perubahan ketentuan?')) return;
+      ruleEditing = false;
+      ruleDraft = null;
+      rule();
+    }
+    function resetRuleDraft() {
+      if (!confirm('Kembalikan semua ketentuan ke versi standar? Simpan perubahan untuk menerapkannya.')) return;
+      ruleDraft = clone(DEFAULT_PATROL_RULES);
+      rule();
+    }
     function rule() {
-      const tb = (h, rs) => `<table style="max-width:560px"><tr>${h.map(z => `<th>${z}</th>`).join('')}</tr>${rs.map(r => `<tr>${r.map(z => `<td>${z}</td>`).join('')}</tr>`).join('')}</table>`;
-
-      v.innerHTML = `
+      const rules = ruleEditing ? ruleDraft : patrolRules(),
+        listView = items => `<ol style="margin:0;padding-left:20px;line-height:1.9">${items.map(item => `<li style="white-space:pre-wrap">${esc(item)}</li>`).join('')}</ol>`,
+        listEditor = (items, key) => items.map((item, index) => `<div><label for="rule_${key}_${index}">Ketentuan ${index + 1}</label><textarea id="rule_${key}_${index}" rows="2" data-rule-list="${key}" data-index="${index}">${esc(item)}</textarea></div>`).join(''),
+        editorActions = ruleEditing ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px"><button class="btn" onclick="saveRules()">Simpan ketentuan</button><button class="btn g" onclick="cancelRuleEdit()">Batal</button><button class="btn g" onclick="resetRuleDraft()">Kembalikan standar</button></div>` : '';
+      v.innerHTML = `${isAdmin() ? `<div style="display:flex;justify-content:flex-end;margin-bottom:10px">${ruleEditing ? '' : '<button class="btn" onclick="ruleEditing=true;ruleDraft=patrolRules();rule()">Edit ketentuan</button>'}</div>` : ''}${editorActions}
         <div class="card">
           <h3>A. Ketentuan umum</h3>
-          <ol style="margin:0;padding-left:20px;line-height:1.9">
-            <li>Penilaian berdasarkan 15 poin pemeriksaan pada Form Penilaian 5R K3.</li>
-            <li>Pemeriksaan dilakukan pada area fokus sesuai jadwal pemantauan.</li>
-            <li>RINGKAS menggunakan jumlah temuan sesuai standar yang ditetapkan.</li>
-            <li>RAPI, RESIK, RAWAT, RAJIN, dan K3 dinilai berdasarkan persentase pemenuhan kondisi yang relevan.</li>
-            <li>Nilai akhir = rata-rata 15 poin penilaian, dibulatkan 1 angka di belakang koma.</li>
-          </ol>
-          <p style="color:var(--mut)">Di aplikasi, inspektur langsung memilih nilai 1–5 pada tiap butir dengan berpedoman pada standar di bawah ini.</p>
+          ${ruleEditing ? listEditor(rules.generalItems, 'generalItems') : listView(rules.generalItems)}
+          ${ruleEditing ? `<label for="rule_note">Catatan</label><textarea id="rule_note" rows="2" data-rule-field="note">${esc(rules.note)}</textarea>` : `<p style="color:var(--mut)">${esc(rules.note)}</p>`}
         </div>
         <div class="grid g2">
           <div class="card">
             <h3>B1. RINGKAS — jumlah temuan</h3>
-            ${tb(['Nilai', 'Jumlah temuan', 'Kategori'], [[5, '0–2', 'Sangat Baik'], [4, '3–6', 'Baik'], [3, '7–10', 'Cukup'], [2, '11–15', 'Kurang'], [1, '>15', 'Sangat Kurang']])}
+            ${ruleEditing ? ruleTableEditor(['Nilai', 'Jumlah temuan', 'Kategori'], rules.countRows, 'countRows') : ruleTable(['Nilai', 'Jumlah temuan', 'Kategori'], rules.countRows)}
           </div>
           <div class="card">
             <h3>B2. RAPI–RESIK–RAWAT–RAJIN–K3 — % pemenuhan</h3>
-            ${tb(['Nilai', 'Persentase', 'Kategori'], [[5, '100%', 'Sangat Baik'], [4, '75% – <100%', 'Baik'], [3, '50% – <75%', 'Cukup'], [2, '30% – <50%', 'Kurang'], [1, '<30%', 'Sangat Kurang']])}
+            ${ruleEditing ? ruleTableEditor(['Nilai', 'Persentase', 'Kategori'], rules.percentRows, 'percentRows') : ruleTable(['Nilai', 'Persentase', 'Kategori'], rules.percentRows)}
           </div>
         </div>
         <div class="grid g2">
           <div class="card">
             <h3>C. Persentase pemenuhan</h3>
-            <p><b>= (Jumlah kondisi yang sesuai ÷ Jumlah kondisi yang seharusnya dipenuhi pada area fokus) × 100%</b></p>
-            <p style="color:var(--mut)">Mengikuti kondisi dan kebutuhan masing-masing area fokus; tidak menetapkan jumlah titik/objek yang sama untuk setiap line atau area.</p>
+            ${ruleEditing ? `<label for="rule_formula">Rumus</label><textarea id="rule_formula" rows="2" data-rule-field="formula">${esc(rules.formula)}</textarea><label for="rule_formulaNote">Keterangan</label><textarea id="rule_formulaNote" rows="2" data-rule-field="formulaNote">${esc(rules.formulaNote)}</textarea>` : `<p><b>${esc(rules.formula)}</b></p><p style="color:var(--mut)">${esc(rules.formulaNote)}</p>`}
           </div>
           <div class="card">
-            <h3>D. Nilai akhir = Σ nilai ÷ jumlah pertanyaan</h3>
-            ${tb(['Nilai akhir', 'Kategori'], [['4,5 – 5,0', 'Sangat Baik'], ['3,5 – 4,4', 'Baik'], ['2,5 – 3,4', 'Cukup'], ['1,5 – 2,4', 'Kurang'], ['1,0 – 1,4', 'Sangat Kurang']])}
+            <h3>D. Nilai akhir = Σ nilai ÷ jumlah pertanyaan yang berlaku (NA dikecualikan)</h3>
+            ${ruleEditing ? ruleTableEditor(['Nilai akhir', 'Kategori'], rules.finalRows, 'finalRows') : ruleTable(['Nilai akhir', 'Kategori'], rules.finalRows)}
           </div>
-        </div>`;
+        </div>${ruleEditing ? editorActions : ''}`;
     }
 
-    go('dash');
+    go(picOnly() ? 'hist' : 'dash');
   </script>
 </body>
 </html>

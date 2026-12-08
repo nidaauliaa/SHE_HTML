@@ -217,6 +217,92 @@ label {
     overflow-x: auto
 }
 
+.pic-area-workspace {
+    display: grid;
+    grid-template-columns: minmax(210px, 250px) minmax(0, 1fr);
+    gap: 16px;
+    align-items: start
+}
+
+.pic-area-sidebar,
+.pic-area-main {
+    min-width: 0
+}
+
+.pic-area-sidebar h3,
+.pic-area-main h3 {
+    margin: 0
+}
+
+.pic-area-sidebar-head,
+.pic-area-main-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px
+}
+
+.pic-area-count {
+    color: var(--mut);
+    font-size: 11px;
+    white-space: nowrap
+}
+
+.pic-area-groups {
+    display: grid;
+    gap: 5px;
+    margin-top: 12px
+}
+
+.pic-area-group {
+    width: 100%;
+    padding: 10px;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    font: inherit
+}
+
+.pic-area-group:hover {
+    background: rgba(99, 102, 241, .07)
+}
+
+.pic-area-group.active {
+    background: rgba(99, 102, 241, .1);
+    color: var(--pri)
+}
+
+.pic-area-group-label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px
+}
+
+.pic-area-main-head {
+    margin-bottom: 12px;
+    flex-wrap: wrap
+}
+
+.pic-area-main-head p {
+    margin: 4px 0 0;
+    color: var(--mut);
+    font-size: 12px
+}
+
+@media (max-width: 768px) {
+    .pic-area-workspace {
+        grid-template-columns: 1fr
+    }
+
+    .pic-area-groups {
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr))
+    }
+}
+
 table {
     width: 100%;
     border-collapse: collapse;
@@ -337,7 +423,11 @@ tr:hover td {
     height: 22px;
     line-height: 22px;
     font-size: 13px;
-    display: none
+    text-align: center;
+    display: none;
+    border: 0;
+    padding: 0;
+    cursor: pointer
 }
 
 .manage .app .x {
@@ -575,6 +665,33 @@ tr:hover td {
     border: 1px solid var(--bd)
 }
 
+.photo-gallery {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 6px;
+    margin-top: 6px
+}
+
+.photo-item {
+    position: relative;
+    display: inline-flex
+}
+
+.photo-item .btn {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    min-width: 22px;
+    padding: 0 5px;
+    line-height: 20px
+}
+
+.photo-gallery.compact .thumb {
+    width: 64px;
+    height: 48px
+}
+
 dialog {
     border: 0;
     border-radius: 16px;
@@ -702,6 +819,10 @@ dialog::backdrop {
 
 .scale input:checked+.s5 {
     background: #16a679
+}
+
+.scale input:checked+.sna {
+    background: #64748b
 }
 
 .tmg {

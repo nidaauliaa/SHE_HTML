@@ -10,7 +10,7 @@ const bcx = b => BCX[b] || PALX[BNAMES.indexOf(b) % PALX.length], rd2 = z => z =
 const datesFor = (p5, d) => [...new Set(p5.filter(x => AR(x.bag).d === d).map(x => x.date))].sort().reverse();
 function dayData(p5, date, dept) {
     const L = p5.filter(x => x.date === date && AR(x.bag).d === dept);
-    const bags = AREAS.filter(a => a.d === dept && L.some(x => x.bag === a.id)).map(a => {
+    const bags = getAreas().filter(a => a.d === dept && L.some(x => x.bag === a.id)).map(a => {
         const l = L.filter(x => x.bag === a.id);
         return { a, b: a.b, v: R5.map(r => rd2(mean(l.map(x => mean(x.sc[r] || [])).filter(q => q != null)))), tm: l.flatMap(x => x.tm) }
     });
@@ -62,11 +62,21 @@ async function buildExcelDay(D, sg) {
         const hd = ['Departemen', 'Bagian', 'No', 'Temuan', 'Keterangan', 'Perbaikan', '5R', 'PIC', 'Due Date', 'Update', 'Status'];
         hd.forEach((h, i) => s.set(4, 1 + i, h, { font: { sz: 16, b: 1 }, al: C, fill: h === '5R' ? '00FF00' : null, bd: { l: i === 0 ? 'medium' : 'thin', r: i === 10 ? 'medium' : 'thin', t: 'medium', b: 'thin' } }));
         const N = Math.max(1, b.tm.length), R1 = 5, R2 = R1 + N - 1, bd = (r, c) => ({ l: c === 1 ? 'medium' : 'thin', r: c === 11 ? 'medium' : 'thin', t: 'thin', b: r === R2 ? 'medium' : 'thin' });
-        const fit = (p, W) => p ? (sc => ({ w: Math.round(p.w * sc), h: Math.round(p.h * sc) }))(Math.min((W - 16) / p.w, 430 / p.h, 1.5)) : null, WE = XL.px(50.2), WK = XL.px(47.3), inf = [];
-        for (const t of b.tm) inf.push({ f: await photoInfo(t.foto), u: await photoInfo(t.upd) });
+        const fit = (p, W) => p ? (sc => ({ w: Math.round(p.w * sc), h: Math.round(p.h * sc) }))(Math.min((W - 16) / p.w, 430 / p.h, 1.5)) : null,
+            photoLayout = (photos, W) => {
+                let y = 0;
+                const items = [];
+                for (const p of photos) {
+                    const d = fit(p, W);
+                    if (d) { items.push({ p, d, y }); y += d.h + 8 }
+                }
+                return { items, height: Math.max(0, y - 8) };
+            },
+            WE = XL.px(50.2), WK = XL.px(47.3), inf = [];
+        for (const t of b.tm) inf.push({ f: await Promise.all(tmPhotos(t).map(photoInfo)), u: await Promise.all(tmUpdatePhotos(t).map(photoInfo)) });
         for (let i = 0; i < N; i++) {
-            const r = R1 + i, t = b.tm[i], P = inf[i] || {}, df = fit(P.f, WE), du = fit(P.u, WK);
-            s.rowH(r, t ? Math.max(96, Math.round((Math.max(df ? df.h : 0, du ? du.h : 0) + 16) * .75)) : 60);
+            const r = R1 + i, t = b.tm[i], P = inf[i] || {}, df = photoLayout(P.f || [], WE), du = photoLayout(P.u || [], WK);
+            s.rowH(r, t ? Math.max(96, Math.round((Math.max(df.height, du.height) + 16) * .75)) : 60);
             const F = (sz, o = {}) => ({ font: { sz }, bd: bd(r, 0), ...o });
             for (let c = 1; c <= 11; c++)s.style(r, c, { font: { sz: 16 }, al: C, bd: bd(r, c) });
             if (i === 0) { s.set(r, 1, D.dept.toUpperCase(), { font: { sz: 20 }, al: { h: 'center', v: 'center', rot: 255 }, bd: bd(r, 1) }).set(r, 2, b.b.toUpperCase(), { font: { sz: 24 }, al: { h: 'center', v: 'center', rot: 255 }, bd: bd(r, 2) }) }
@@ -74,7 +84,11 @@ async function buildExcelDay(D, sg) {
             s.set(r, 3, i + 1, { font: { sz: 24 }, al: C, bd: bd(r, 3) }).set(r, 5, t.ket || '', { font: { sz: 24 }, al: { v: 'center', wrap: 1 }, bd: bd(r, 5) }).set(r, 6, t.perb || '', { font: { sz: 16 }, al: { v: 'center', wrap: 1 }, bd: bd(r, 6) })
                 .set(r, 7, RL[t.r] || t.r, { font: { sz: 24 }, al: { h: 'center', v: 'center', wrap: 1 }, bd: bd(r, 7) }).set(r, 8, t.pic || '', { font: { sz: 16 }, al: { h: 'center', v: 'center', wrap: 1 }, bd: bd(r, 8) }).set(r, 9, dSlash(t.due), { font: { sz: 16 }, al: C, bd: bd(r, 9) })
                 .set(r, 11, String(t.status).toUpperCase(), { font: { sz: 16 }, al: C, bd: bd(r, 11) });
-            const ph = (p, d, col, W) => { if (p && d) s.image(p.bytes, p.ext, s.leftPx(col) + Math.round((W - d.w) / 2), s.topPx(r) + Math.round((s.rowPx(r) - d.h) / 2), d.w, d.h) }; ph(P.f, df, 4, WE); ph(P.u, du, 10, WK)
+            const ph = (layout, col, W) => layout.items.forEach(({ p, d, y }) => {
+                const top = s.topPx(r) + Math.max(0, Math.round((s.rowPx(r) - layout.height) / 2)) + y;
+                s.image(p.bytes, p.ext, s.leftPx(col) + Math.round((W - d.w) / 2), top, d.w, d.h);
+            });
+            ph(df, 4, WE); ph(du, 10, WK)
         }
         if (N > 1) { s.merge(R1, 1, R2, 1).merge(R1, 2, R2, 2) }
         sheets.push(s)
@@ -109,7 +123,7 @@ function pdfHtml(D, sg) {
     for (const b of D.bags) {
         const N = Math.max(1, b.tm.length);
         h += `<div class="pr pb"><table class="ft"><tr><th colspan="11" class="tt">HASIL TEMUAN PATROL 5RK3 ${esc(b.b.toUpperCase())} ${esc(dept)}</th></tr><tr><th>Departemen</th><th>Bagian</th><th>No</th><th>Temuan</th><th>Keterangan</th><th>Perbaikan</th><th class="g5">5R</th><th>PIC</th><th>Due Date</th><th>Update</th><th>Status</th></tr>` +
-            (b.tm.length ? b.tm.map((t, i) => `<tr>${i === 0 ? `<td rowspan="${N}" class="vt">${esc(D.dept.toUpperCase())}</td><td rowspan="${N}" class="vt">${esc(b.b.toUpperCase())}</td>` : ''}<td class="c">${i + 1}</td><td class="ph">${t.foto ? `<img src="${t.foto}">` : ''}</td><td>${esc(t.ket || '')}</td><td>${esc(t.perb || '')}</td><td class="c"><b>${RL[t.r] || t.r}</b></td><td>${esc(t.pic || '')}</td><td class="c">${dSlash(t.due)}</td><td class="ph">${t.upd ? `<img src="${t.upd}">` : ''}</td><td>${String(t.status).toUpperCase()}</td></tr>`).join('') : `<tr><td class="vt">${esc(D.dept.toUpperCase())}</td><td class="vt">${esc(b.b.toUpperCase())}</td><td class="c">-</td><td colspan="8">Tidak ada temuan</td></tr>`) + `</table></div>`
+            (b.tm.length ? b.tm.map((t, i) => `<tr>${i === 0 ? `<td rowspan="${N}" class="vt">${esc(D.dept.toUpperCase())}</td><td rowspan="${N}" class="vt">${esc(b.b.toUpperCase())}</td>` : ''}<td class="c">${i + 1}</td><td class="ph">${tmPhotos(t).map(src => `<img style="display:block;max-width:100%;max-height:80px;margin:2px auto" src="${src}">`).join('')}</td><td>${esc(t.ket || '')}</td><td>${esc(t.perb || '')}</td><td class="c"><b>${RL[t.r] || t.r}</b></td><td>${esc(t.pic || '')}</td><td class="c">${dSlash(t.due)}</td><td class="ph">${tmUpdatePhotos(t).map(src => `<img style="display:block;max-width:100%;max-height:80px;margin:2px auto" src="${src}">`).join('')}</td><td>${String(t.status).toUpperCase()}</td></tr>`).join('') : `<tr><td class="vt">${esc(D.dept.toUpperCase())}</td><td class="vt">${esc(b.b.toUpperCase())}</td><td class="c">-</td><td colspan="8">Tidak ada temuan</td></tr>`) + `</table></div>`
     }
     return h
 }
@@ -128,8 +142,8 @@ function exportPdfDay(p5, date, dept, sg) {
 let EXP = null;
 function openExport(kind, p5) {
     let dg = document.getElementById('expDlg'); if (!dg) { document.body.insertAdjacentHTML('beforeend', '<dialog id="expDlg" style="width:min(520px,94vw)"></dialog>'); dg = document.getElementById('expDlg') }
-    const dep = DEPTS.find(d => p5.some(x => AR(x.bag).d === d)) || DEPTS[0]; EXP = { kind, p5, dept: dep, date: datesFor(p5, dep)[0] || today() };
-    let sg; try { sg = JSON.parse(localStorage.getItem('she_sign')) } catch (e) { } sg = sg || SIGN0;
+    const dep = getDepts().find(d => p5.some(x => AR(x.bag).d === d)) || getDepts()[0]; EXP = { kind, p5, dept: dep, date: datesFor(p5, dep)[0] || today() };
+    const sg = SHEStorage.getJSON('she_sign') || SIGN0;
     dg.innerHTML = `<h3 style="margin:0 0 4px">${kind === 'excel' ? '⬇ Export Excel' : '🖨 Export PDF'} — Hasil Temuan</h3><p style="margin:0 0 6px;color:var(--mut);font-size:12.5px">Laporan untuk <b>satu departemen</b> pada <b>satu tanggal</b> inspeksi.</p>
  <div class="grid g2" style="gap:10px"><div><label>Departemen</label><select id="exDept" onchange="expSet('dept',this.value)">${deptOpts(dep)}</select></div><div><label>Tanggal inspeksi</label><input type="date" id="exDate" value="${EXP.date}" onchange="expSet('date',this.value)"></div></div>
  <div id="exInfo" style="margin:10px 0 0;font-size:12.5px"></div>
@@ -143,7 +157,8 @@ function expInfo() {
     document.getElementById('exInfo').innerHTML = (D.bags.length ? `<span style="color:#0c7a55">✔ ${D.bags.length} bagian diinspeksi (${D.bags.map(b => esc(b.b)).join(', ')}) · ${tm} temuan</span>` : `<span style="color:var(--bad)">⚠ Tidak ada inspeksi ${esc(EXP.dept)} pada tanggal ini.</span>`) + (ds.length ? `<div style="margin-top:6px;color:var(--mut)">Tanggal tersedia: ${ds.map(d => `<button class="btn g s" style="margin:2px" onclick="expSet('date','${d}');document.getElementById('exDate').value='${d}'">${dShort(d)}</button>`).join('')}</div>` : '<div style="margin-top:6px;color:var(--mut)">Belum ada data inspeksi untuk departemen ini.</div>')
 }
 async function expGo() {
-    const sg = { n1: exN1.value, j1: exJ1.value, n2: exN2.value, j2: exJ2.value }; try { localStorage.setItem('she_sign', JSON.stringify(sg)) } catch (e) { }
+    const sg = { n1: exN1.value, j1: exJ1.value, n2: exN2.value, j2: exJ2.value };
+    try { SHEStorage.setJSON('she_sign', sg) } catch (e) { console.error('Tanda tangan laporan tidak tersimpan.', e); alert('Tanda tangan laporan tidak tersimpan. Proses export tetap dilanjutkan.') }
     const D = dayData(EXP.p5, EXP.date, EXP.dept); if (!D.bags.length) return alert(`Tidak ada inspeksi ${EXP.dept} pada ${dLong(EXP.date)}.`);
     const b = document.getElementById('exGo'); b.disabled = true; b.textContent = 'Memproses…';
     try { if (EXP.kind === 'excel') await exportExcelDay(EXP.p5, EXP.date, EXP.dept, sg); else exportPdfDay(EXP.p5, EXP.date, EXP.dept, sg); document.getElementById('expDlg').close() } catch (e) { console.error(e); alert('Gagal membuat file: ' + e.message) } finally { b.disabled = false; b.textContent = 'Export ' + (EXP.kind === 'excel' ? 'Excel' : 'PDF') }

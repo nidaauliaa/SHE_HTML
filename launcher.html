@@ -5,28 +5,131 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title>SHE - Apps</title>
+    <link rel="icon" type="image/svg+xml" href="assets/she-logo.svg">
     <link rel="stylesheet" href="css/style.css">
     <link rel="stylesheet" href="css/theme.css">
+    <style>
+        .launcher-admin-actions {
+            display: flex;
+            justify-content: flex-end;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .hero-right {
+            position: relative;
+            z-index: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 12px
+        }
+
+        .launcher-admin-actions .btn.g {
+            color: #173b83 !important;
+            background: rgba(255, 255, 255, .94) !important;
+            border: 1px solid rgba(255, 255, 255, .38)
+        }
+
+        .launcher-admin-actions .btn.g:hover {
+            background: #fff !important
+        }
+
+        .launcher-admin-actions:empty {
+            display: none
+        }
+
+        .archived-modules {
+            display: none
+        }
+
+        .manage .archived-modules {
+            display: block
+        }
+
+        .manage .app.archived {
+            opacity: .7
+        }
+
+        @media (max-width: 640px) {
+            .hero-right {
+                align-items: stretch;
+                width: 100%
+            }
+
+            .launcher-admin-actions {
+                justify-content: flex-end
+            }
+        }
+    </style>
+    <script src="js/storage.js"></script>
+    <script src="js/theme.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 </head>
 
 <body>
-    <div class="wrap">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
-            <h2>Apps</h2>
-            <div id="adm"></div>
+    <div class="wrap lw">
+        <div class="hero">
+            <div class="hero-tx"><small id="dt"></small>
+                <h2 id="gr"></h2>
+                <p>Safety, Health &amp; Environment · PT New Armada</p>
+            </div>
+            <div class="hero-right">
+                <div class="hero-st" id="st"></div>
+                <div class="launcher-admin-actions" id="adminActions"></div>
+            </div>
         </div>
-        <div class="apps" id="apps"></div>
+        <div id="apps"></div>
     </div>
     <script src="js/data.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/permissions.js"></script>
     <script src="js/store.js"></script>
-    <script>guard(); topbar('SHE New Armada', false); const db = load(); if (isAdmin()) adm.innerHTML = `<button class="btn g s" onclick="document.body.classList.toggle('manage')">Kelola / Hapus</button> <button class="btn g s" onclick="if(confirm('Reset semua data demo?'))resetDemo()">Reset demo</button>`;
-        const tile = (on, ic, style, n, x = '') => `<div class="app" onclick="${on}">${x}<div class="ic" style="${style}">${ic}</div>${n}</div>`;
-        let h = tile("location.href='pages/apar.html'", moduleIcon('fa-fire-extinguisher'), 'background:linear-gradient(135deg,#d64545,#f08a8a);color:#fff', 'APAR / FireCheck') + tile("location.href='pages/patrol5r.html'", moduleIcon('fa-broom'), 'background:linear-gradient(135deg,#1e5bd8,#6aa0ff);color:#fff', 'Patrol 5R & K3');
-        if (isAdmin()) h += tile("location.href='pages/users.html'", moduleIcon('fa-users'), 'background:linear-gradient(135deg,#64748b,#94a3b8);color:#fff', 'Manajemen User');
-        db.forms.forEach(f => h += tile(`location.href='pages/module.html?id=${f.id}'`, moduleIcon(f.icon), `background:linear-gradient(135deg,${f.color},${f.color}aa);color:#fff`, esc(f.name), `<span class="x" onclick="event.stopPropagation();del('${f.id}')">×</span>`));
-        if (isAdmin()) h += tile("location.href='pages/form-builder.html'", moduleIcon('fa-plus'), 'background:#e8eefb;color:#1e5bd8', 'Modul Baru'); apps.innerHTML = h;
-        function del(id) { const f = db.forms.find(x => x.id === id); if (!confirm(`Hapus modul "${f.name}" beserta dashboard & semua datanya?`)) return; db.forms = db.forms.filter(x => x.id !== id); db.inspections = db.inspections.filter(x => x.formId !== id); save(db); location.reload() }</script>
+    <script>
+        if (!guard()) throw new Error('Akses ditolak');
+        topbar('SHE New Armada', false);
+        const db = load(), u = me();
+        const hr = new Date().getHours();
+        gr.innerHTML = `${hr < 11 ? 'Selamat pagi' : hr < 15 ? 'Selamat siang' : hr < 19 ? 'Selamat sore' : 'Selamat malam'}, ${esc(u.nama)} 👋`;
+        dt.textContent = new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+        const inspections = Array.isArray(db.inspections) ? db.inspections : [];
+        const activeForms = activeCustomModules(db);
+        const archivedForms = customModuleList(db).filter(form => form.active === false);
+        const ins = [...(canAccessModule(u, 'patrol5r', db) ? (db.p5 || []).filter(x => canViewData(u, x, 'patrol5r', db)) : []), ...inspections.filter(x => canAccessModule(u, x.formId, db) && canViewData(u, x, x.formId, db))], tm = ins.flatMap(x => x.tm || []), op = tm.filter(t => t.status === 'open' || t.status === 'diproses').length;
+        const moduleCount = Number(canAccessModule(u, 'apar', db)) + Number(canAccessModule(u, 'patrol5r', db)) + Number(canAccessModule(u, 'accident', db)) + activeForms.filter(f => canAccessModule(u, f.id, db)).length;
+        st.innerHTML = [['fa-clipboard-check', ins.length, 'Inspeksi'], ['fa-triangle-exclamation', op, 'Temuan open'], ['fa-cubes-stacked', moduleCount, 'Modul']].map(([i, n, l]) => `<div><span><i class="fa-solid ${i}" aria-hidden="true"></i></span><b>${n}</b><small>${l}</small></div>`).join('');
+        const tile = (on, ic, bg, n, d, x = '') => `<div class="app" onclick="${on}">${x}<div class="ic" style="background:${bg}"><i class="fa-solid ${ic}" aria-hidden="true"></i></div><div class="nm">${n}</div><div class="ds">${d}</div><i class="go">→</i></div>`;
+        const sec = (t, h) => `<div class="sect"><h3>${t}</h3><div class="apps">${h}</div></div>`;
+        let main = '';
+        if (canAccessModule(u, 'apar', db)) main += tile("location.href='pages/apar.html?v=apar-monthly-check-20261201'", 'fa-fire-extinguisher', 'linear-gradient(135deg,#d64545,#f08a8a)', 'APAR / FireCheck', 'Pemeriksaan &amp; monitoring alat pemadam api');
+        if (canAccessModule(u, 'patrol5r', db)) main += tile("location.href='pages/patrol5r.html'", 'fa-broom', 'linear-gradient(135deg,#1e5bd8,#6aa0ff)', 'Patrol 5R &amp; K3', 'Patroli 5R dan K3 area kerja');
+        if (canAccessModule(u, 'accident', db)) main += tile("location.href='pages/accident.html'", 'fa-briefcase-medical', 'linear-gradient(135deg,#c2413b,#f28a63)', 'Kecelakaan Kerja', 'Pencatatan dan pelacakan tindak lanjut kasus');
+        if (isAdmin()) main += tile("location.href='pages/users.html'", 'fa-users', 'linear-gradient(135deg,#64748b,#94a3b8)', 'Manajemen User', 'Kelola akun &amp; role pengguna');
+        let mod = '';
+        activeForms.forEach(form => {
+            if (canAccessModule(u, form.id, db)) mod += tile(`location.href='pages/module.html?id=${encodeURIComponent(form.id)}'`, moduleIconClass(form.icon), `linear-gradient(135deg,${form.color},${form.color}aa)`, esc(form.name), 'Modul inspeksi',
+                `<button class="x" type="button" title="Arsipkan modul" aria-label="Arsipkan ${esc(form.name)}" onclick="event.stopPropagation();archiveModule('${esc(form.id)}',true)">×</button>`);
+        });
+        if (isAdmin()) mod += tile("location.href='pages/form-builder.html'", 'fa-plus', '#e8eefb;color:#1e5bd8', 'Modul Baru', 'Buat modul inspeksi sendiri').replace('class="app"', 'class="app add"');
+        let h = sec('Aplikasi Utama', main) + sec('Modul Inspeksi', mod);
+        if (isAdmin() && archivedForms.length) {
+            const archived = archivedForms.map(form => tile('return false', moduleIconClass(form.icon), `linear-gradient(135deg,${form.color},${form.color}aa)`, esc(form.name), 'Modul diarsipkan',
+                `<button class="x" type="button" title="Pulihkan modul" aria-label="Pulihkan ${esc(form.name)}" onclick="event.stopPropagation();archiveModule('${esc(form.id)}',false)">↻</button>`).replace('class="app"', 'class="app archived"')).join('');
+            h += `<div class="archived-modules">${sec('Modul Diarsipkan', archived)}</div>`;
+        }
+        apps.innerHTML = h;
+        if (isAdmin()) document.getElementById('adminActions').innerHTML = `<button class="btn g s" onclick="document.body.classList.toggle('manage')">Kelola Modul</button><button class="btn g s" onclick="if(confirm('Reset semua data demo?'))resetDemo()">Reset demo</button>`;
+        function archiveModule(id, archived) {
+            if (!isAdmin()) return alert('Akses ditolak.');
+            const form = findCustomModule(db, id);
+            if (!form) return alert('Modul tidak ditemukan atau merupakan modul inti.');
+            const action = archived ? 'Arsipkan' : 'Pulihkan';
+            const detail = archived ? 'Data inspeksi dan penugasan PIC tetap disimpan.' : 'Modul dan data yang tersimpan akan tersedia kembali.';
+            if (!confirm(`${action} modul "${form.name}"? ${detail}`)) return;
+            if (!setCustomModuleArchived(db, id, archived)) return;
+            location.reload();
+        }
+    </script>
 </body>
 
 </html>

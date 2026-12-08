@@ -5,30 +5,104 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title>SHE New Armada - Login</title>
+    <link rel="icon" type="image/svg+xml" href="assets/she-logo.svg">
     <link rel="stylesheet" href="css/style.css">
     <link rel="stylesheet" href="css/theme.css">
+    <script src="js/storage.js"></script>
+    <script src="js/theme.js"></script>
 </head>
 
 <body class="login">
-    <div class="card">
-        <h2 style="margin:0 0 4px">SHE New Armada</h2>
-        <div style="color:#6b7a90;font-size:13px;margin-bottom:10px">Safety, Health & Environment</div>
-        <label>NIK</label><input id="nik" placeholder="mis. 100001" autofocus><label>Password</label><input id="pw"
-            type="password">
-        <div class="err" id="err"></div><button class="btn" style="width:100%" onclick="go()">Masuk</button>
-        <p style="font-size:12px;color:#6b7a90;line-height:1.7">Demo Admin SHE: <b>100001</b> / <b>admin123</b><br>Demo
-            Karyawan SHE: <b>200001</b> / <b>user123</b></p>
+    <main class="login-shell">
+        <section class="login-story" aria-label="Tentang sistem SHE">
+            <div class="login-story-brand">
+                <span class="login-story-logo"><img src="assets/she-logo.svg" alt=""></span>
+                <span><b>SHE</b><small>NEW ARMADA</small></span>
+            </div>
+            <div class="login-story-content">
+                <h1>Safety, Health &amp;<br><em>Environment</em> dalam satu sistem</h1>
+                <p>Pantau patroli 5R &amp; K3, inspeksi APAR, dan tindak lanjut temuan secara terstruktur di seluruh area produksi karoseri.</p>
+                <ul class="login-features">
+                    <li><span class="login-feature-icon blue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6 4 4M4 20l4.5-1 10-10a2.1 2.1 0 0 0-3-3l-10 10L4 20Z"/><path d="m8 16 2 2"/></svg></span>Patrol 5R &amp; K3 dengan dashboard per departemen</li>
+                    <li><span class="login-feature-icon red"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7h8a2 2 0 0 1 2 2v10H6V9a2 2 0 0 1 2-2Z"/><path d="M9 7V5a2 2 0 0 1 2-2h3l2 2M9 12h6m-6 3h4"/></svg></span>APAR / FireCheck dan jadwal inspeksi</li>
+                    <li><span class="login-feature-icon blue"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4.5V3h6v1.5M8.5 12l2.2 2.2 4.8-4.8"/></svg></span>Temuan berfoto dan follow-up sampai selesai</li>
+                </ul>
+            </div>
+            <footer>© 2026 Safety, Health &amp; Environment — PT New Armada</footer>
+        </section>
+        <section class="login-form-panel" aria-label="Masuk ke sistem">
+            <div class="card">
+                <div class="login-brand"><img src="assets/she-logo.svg" alt=""><div>
+                    <h2 style="margin:0 0 4px">Selamat datang</h2>
+                    <div class="login-subtitle">Masuk ke akun SHE New Armada</div>
+                </div></div>
+                <div id="loginFields">
+                    <label for="nik">Username</label><input id="nik" placeholder="mis. admin.she" autocomplete="username" autofocus>
+                    <label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password">
+                    <div class="err" id="err"></div><button class="btn" style="width:100%" onclick="go()">Masuk</button>
+                    <details class="login-demo">
+                        <summary>Akun demo</summary>
+                        <p>Admin <b>100001</b> / <b>admin123</b><br>
+                            Petugas SHE <b>200001</b> / <b>user123</b><br>
+                            Petugas APAR <b>300001</b> / <b>apar123</b><br>
+                            Supervisor PPC <b>400001</b> / <b>ppc123</b><br>
+                            PIC Area IT <b>500001</b> / <b>it123</b></p>
+                    </details>
+                </div>
+                <section id="rolePicker" class="role-picker" aria-labelledby="rolePickerTitle" hidden>
+                    <h2 id="rolePickerTitle">Pilih peran</h2>
+                    <p id="rolePickerUser" class="login-subtitle"></p>
+                    <button class="role-choice" type="button" onclick="selectRole('inspektur')">
+                        <strong>Inspektur</strong><span>Melakukan inspeksi dan verifikasi temuan.</span>
+                    </button>
+                    <button class="role-choice" type="button" onclick="selectRole('pic_area')">
+                        <strong>PIC Area</strong><span>Melakukan tindak lanjut temuan di area yang ditugaskan.</span>
+                    </button>
+                    <div class="err" id="roleError" role="alert"></div>
+                </section>
+            </div>
+        </section>
     </div>
     <script src="js/data.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/permissions.js"></script>
     <script src="js/store.js"></script>
-    <script>if (me()) location.href = 'launcher.html';
-        function go() {
-            const u = load().users.find(x => x.nik === nik.value.trim() && x.pass === pw.value);
-            if (!u) { err.textContent = 'NIK atau password salah'; return }
-
-            sessionStorage.setItem(SES, JSON.stringify({ nik: u.nik, nama: u.nama, role: u.role })); location.href = 'launcher.html'
+    <script>let pendingUser = null;
+        function showRolePicker(user) {
+            pendingUser = user;
+            document.getElementById('loginFields').hidden = true;
+            document.getElementById('rolePickerUser').textContent = `Halo, ${user.nama}. Pilih peran untuk melanjutkan.`;
+            document.getElementById('rolePicker').hidden = false;
         }
-        document.addEventListener('keydown', e => e.key === 'Enter' && go())</script>
+        const currentUser = me();
+        if (currentUser) {
+            const account = load().users.find(user => user.nik === currentUser.nik);
+            if (!account) sessionStorage.removeItem('she_session');
+            else if (roleSelectionRequired(account) && !isValidActiveRole(account, currentUser.activeRole)) showRolePicker(account);
+            else location.href = 'launcher.html';
+        }
+        function go() {
+            const nikInput = document.getElementById('nik'), passwordInput = document.getElementById('pw');
+            const u = load().users.find(x => String(x.username || x.nik).toLowerCase() === nikInput.value.trim().toLowerCase() && x.passwordHash === hashPassword(passwordInput.value));
+            if (!u) { err.textContent = 'Username atau password salah'; return }
+
+            const roles = normalizeRoles(u);
+            if (roleSelectionRequired(u)) {
+                setSession(u);
+                showRolePicker(u);
+                return;
+            }
+            setSession(u); location.href = 'launcher.html'
+        }
+        function selectRole(role) {
+            if (!pendingUser || !isValidActiveRole(pendingUser, role)) {
+                document.getElementById('roleError').textContent = 'Peran yang dipilih tidak tersedia untuk akun ini.';
+                return;
+            }
+            setSession(pendingUser, role);
+            location.href = 'launcher.html';
+        }
+        document.addEventListener('keydown', e => e.key === 'Enter' && document.getElementById('rolePicker').hidden && go())</script>
 </body>
 
 </html>

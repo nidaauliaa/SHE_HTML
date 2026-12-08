@@ -1,0 +1,19 @@
+ README.md               |   28 [32m+[m
+ README.txt              |    5 [31m-[m
+ css/layout.css          |  146 [32m++[m[31m---[m
+ css/style.css           | 1034 [32m+++++++++[m[31m--------------------------[m
+ css/theme.css           |  396 [31m--------------[m
+ index.html              |   56 [32m+[m[31m-[m
+ js/data.js              |  102 [32m++[m[31m--[m
+ js/icons.js             |   36 [32m++[m
+ js/report.js            |  239 [32m++++[m[31m----[m
+ js/store.js             |   99 [32m++[m[31m--[m
+ js/ui.js                |   82 [32m++[m[31m-[m
+ js/xlsx-lite.js         |  186 [32m+++[m[31m----[m
+ launcher.html           |   47 [32m+[m[31m-[m
+ pages/apar.html         | 1380 [32m++++++++++++++++++[m[31m-----------------------------[m
+ pages/form-builder.html |   59 [32m+[m[31m-[m
+ pages/module.html       |  183 [32m+++[m[31m----[m
+ pages/patrol5r.html     |   19 [32m+[m[31m-[m
+ pages/users.html        |   64 [32m+[m[31m--[m
+ 18 files changed, 1336 insertions(+), 2825 deletions(-)
