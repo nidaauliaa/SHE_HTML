@@ -94,7 +94,11 @@ function temuanTab(c) {
   const ex = `<div><label>Periode</label><select onchange="tfl.m=this.value;TMC.redo()"><option value="">Semua periode</option>${ms.map(m => `<option value="${m}" ${m === tfl.m ? 'selected' : ''}>${ML(m)}</option>`).join('')}</select></div><div><label>Status</label><select onchange="tfl.st=this.value;TMC.redo()">${[['', 'Semua status'], ['open', 'Open'], ['diproses', 'Diproses'], ['selesai', 'Selesai'], ['terverifikasi', 'Terverifikasi'], ['overdue', '⚠ Overdue']].map(([v, l]) => `<option value="${v}" ${v === tfl.st ? 'selected' : ''}>${l}</option>`).join('')}</select></div>`;
   const filters = (nOd ? `<div class="alertbar finding-overdue-alert">⚠ <b>${nOd}</b> temuan masih open dan melewati due date <button class="btn s r" onclick="tfl.st='overdue';TMC.redo()">Tampilkan</button></div>` : '')
     + fbar(tfl, 'tfl', 'TMC.redo()', { extra: ex, areas: c.areas, compact: true });
-  c.el.innerHTML = filters + `<div class="card tw"><table class="finding-table"><thead><tr><th>Dept</th><th>Bagian</th><th>Temuan (foto)</th><th>Keterangan</th><th>Perbaikan</th><th>${esc(c.grp)}</th><th>PIC</th><th>Due date</th><th>Update (foto)</th><th>Status</th><th>Aksi</th></tr></thead><tbody>${R.map(({ x, t }) => {
+  const findingExports = (c.exportFindings || c.exportFindingsPdf) ? `<div style="display:flex;justify-content:flex-end;gap:8px;margin:0 0 10px">
+    ${c.exportFindings ? `<button class="btn patrol-export-btn" onclick="TMC.exportFindings()">Excel Temuan</button>` : ''}
+    ${c.exportFindingsPdf ? `<button class="btn patrol-export-btn" onclick="TMC.exportFindingsPdf()">PDF Temuan</button>` : ''}
+  </div>` : '';
+  c.el.innerHTML = filters + findingExports + `<div class="card tw"><table class="finding-table"><thead><tr><th>Dept</th><th>Bagian</th><th>Temuan (foto)</th><th>Keterangan</th><th>Perbaikan</th><th>${esc(c.grp)}</th><th>PIC</th><th>Due date</th><th>Update (foto)</th><th>Status</th><th>Aksi</th></tr></thead><tbody>${R.map(({ x, t }) => {
     const finding = { x, t }, status = t.status || 'open', actionId = JSON.stringify(String(t.id)).replace(/"/g, '&quot;'),
       actions = [
         canUpdateFinding(me(), finding, c.data, module) && ['open', 'diproses'].includes(status) ? `<button class="btn g s" onclick="ed(${actionId})">Update</button>` : '',

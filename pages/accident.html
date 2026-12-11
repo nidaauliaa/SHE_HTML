@@ -175,7 +175,6 @@
             ]
         };
 
-        // TODO: sesuaikan dengan kebutuhan data dari Mas Sakti
         const formConfig = [
             { key: 'incidentDate', type: 'date', label: 'Tanggal', required: true },
             {
@@ -191,6 +190,13 @@
             { key: 'department', type: 'department', label: 'Departemen', required: true },
             { key: 'areaId', type: 'area', label: 'Bagian', required: true },
             { key: 'subject', type: 'text', labelByKind: { employee: 'Karyawan', location: 'Lokasi' }, required: true },
+            { key: 'victimNIK', type: 'text', label: 'NIK Korban (opsional)', required: false },
+            { key: 'supervisor', type: 'text', label: 'Atasan Ybs (opsional)', required: false },
+            { key: 'chronology', type: 'textarea', label: 'Kronologi (opsional)', required: false },
+            { key: 'accidentType', type: 'text', label: 'Jenis Kecelakaan (opsional)', required: false },
+            { key: 'colorStatus', type: 'text', label: 'Status Warna (opsional)', required: false },
+            { key: 'statusA', type: 'text', label: 'A (opsional)', required: false },
+            { key: 'statusI', type: 'text', label: 'I (opsional)', required: false },
             {
                 key: 'severity',
                 type: 'select',
@@ -205,11 +211,20 @@
                 ]
             },
             { key: 'machineNumber', type: 'text', label: 'Nomor Mesin (opsional)', required: false },
+            { key: 'correctiveAction', type: 'textarea', label: 'Tindakan Perbaikan dan Pencegahan (opsional)', required: false },
+            { key: 'targetDate', type: 'date', label: 'Target (opsional)', required: false },
+            { key: 'repairEvidence', type: 'file', fileKind: 'image', label: 'Evidence Perbaikan (foto, opsional)', required: false },
+            { key: 'cost', type: 'number', label: 'Biaya (opsional)', required: false },
+            { key: 'lostTime', type: 'text', label: 'Lost Time (opsional)', required: false },
+            { key: 'employmentMonths', type: 'number', label: 'Lama Kerja (bulan, opsional)', required: false },
+            { key: 'age', type: 'number', label: 'Usia (opsional)', required: false },
+            { key: 'incidentTime', type: 'time', label: 'Jam Kecelakaan (WIB, opsional)', required: false },
             { key: 'description', type: 'textarea', label: 'Keterangan (opsional)', required: false },
             { key: 'initialStatus', type: 'select', label: 'Status', required: true, optionsByKind: STATUS_OPTIONS }
         ];
 
         const canManage = () => canManageModule(me(), 'accident', db);
+        const mayExportReports = () => canExportReports(me(), db);
         const kindLabel = kind => KIND_LABELS[kind] || 'Karyawan';
         const statusOptions = kind => STATUS_OPTIONS[kind] || STATUS_OPTIONS.employee;
         const statusLabel = (kind, status) => {
@@ -256,6 +271,10 @@
                 const disabled = field.type === 'area' && !formDraft.department ? 'disabled' : '';
                 return `<div><label for="${id}">${esc(label)}${requiredLabel}</label><select id="${id}" ${required} ${disabled} onchange="draftField('${field.key}',this.value)"><option value="">Pilih ${esc(label.toLowerCase())}</option>${options}</select></div>`;
             }
+            if (field.type === 'file') {
+                const preview = value ? `<img class="case-photo" src="${esc(value)}" alt="${esc(label)}"><button class="btn r s" type="button" onclick="clearAccidentEvidence()">Hapus foto</button>` : '';
+                return `<div style="grid-column:1/-1"><label for="${id}">${esc(label)}${requiredLabel}</label><input id="${id}" type="file" accept="image/*" ${required} onchange="uploadAccidentEvidence(this)">${preview}</div>`;
+            }
             if (field.type === 'textarea') {
                 return `<div style="grid-column:1/-1"><label for="${id}">${esc(label)}${requiredLabel}</label><textarea id="${id}" rows="3" ${required} oninput="draftField('${field.key}',this.value)">${safeValue}</textarea></div>`;
             }
@@ -283,6 +302,25 @@
                 formDraft.areaId = '';
                 renderNewFields();
             }
+        }
+
+        async function uploadAccidentEvidence(input) {
+            const file = input.files && input.files[0];
+            input.value = '';
+            if (!file) return;
+            if (!file.type || !file.type.startsWith('image/')) return alert('Pilih file gambar untuk evidence perbaikan.');
+            if (file.size > 5 * 1024 * 1024) return alert('Ukuran foto maksimal 5 MB.');
+            try {
+                formDraft.repairEvidence = await readPhoto(file);
+                renderNewFields();
+            } catch (error) {
+                alert(error.message || 'Foto evidence gagal diproses.');
+            }
+        }
+
+        function clearAccidentEvidence() {
+            formDraft.repairEvidence = '';
+            renderNewFields();
         }
 
         function openNew() {
@@ -360,80 +398,174 @@
             return getAreas(db).find(area => area.id === record.areaId) || null;
         }
 
-        function accidentExportRows(record) {
+        const ACCIDENT_REPORT_HEADERS = [
+            'NO',
+            'NAMA KORBAN',
+            'TANGGAL',
+            'BAGIAN',
+            'ATASAN',
+            'KRONOLOGI',
+            'JENIS KECELAKAAN',
+            'STATUS',
+            'A',
+            'I',
+            'TINDAKAN',
+            'TARGET',
+            'EVIDANCE PERBAIKAN',
+            'BIAYA',
+            'LOST TIME',
+            'LAMA KERJA',
+            'USIA',
+            'JAM KECELAKAAN',
+            'KETERANGAN'
+        ];
+        const ACCIDENT_REPORT_SUBHEADERS = [
+            '',
+            'NIK',
+            'KEJADIAN',
+            '(SEKSI)',
+            'YBS',
+            '',
+            '',
+            'WARNA',
+            '',
+            '',
+            'PERBAIKAN DAN PENCEGAHAN',
+            '',
+            '',
+            '',
+            '',
+            '(BLN)',
+            '',
+            '(WIB)',
+            ''
+        ];
+
+        function accidentReportRows(record, rowNumber) {
             const area = accidentArea(record);
+            const name = listSummary(record);
+            const nameAndNIK = [name, record.kind === 'employee' && record.victimNIK ? record.victimNIK : ''].filter(Boolean).join('\n');
+            const optionalValue = value => value == null ? '' : value;
             return [
-                record.incidentDate || '-',
-                kindLabel(record.kind),
-                listSummary(record),
-                record.department || area && area.d || '-',
-                area && area.b || '-',
-                record.severity || '-',
-                record.machineNumber || '-',
-                record.description || '-',
-                statusLabel(record.kind, record.status),
-                record.currentCondition || '-',
-                record.createdBy || '-'
+                String(rowNumber).padStart(2, '0'),
+                nameAndNIK,
+                record.incidentDate || '',
+                area && area.b || record.bagian || '',
+                record.supervisor || '',
+                record.chronology || '',
+                record.accidentType || '',
+                record.colorStatus || '',
+                record.statusA || '',
+                record.statusI || '',
+                record.correctiveAction || '',
+                record.targetDate || '',
+                record.repairEvidence && record.repairEvidence.startsWith('data:image/') ? 'Foto terlampir' : record.repairEvidence || '',
+                optionalValue(record.cost),
+                record.lostTime || '',
+                optionalValue(record.employmentMonths),
+                optionalValue(record.age),
+                record.incidentTime || '',
+                record.remarks || record.description || ''
             ];
         }
 
+        function monthlyAccidentGroups(records) {
+            const sorted = [...records].sort((a, b) =>
+                String(a.incidentDate || '').localeCompare(String(b.incidentDate || '')) ||
+                String(a.createdAt || '').localeCompare(String(b.createdAt || ''))
+            );
+            const groups = new Map();
+            sorted.forEach(record => {
+                const date = String(record.incidentDate || '');
+                const key = /^\d{4}-\d{2}/.test(date) ? date.slice(0, 7) : 'tanpa-tanggal';
+                if (!groups.has(key)) groups.set(key, []);
+                groups.get(key).push(record);
+            });
+            return [...groups.entries()].map(([key, items]) => ({ key, items }));
+        }
+
+        function accidentMonthLabel(key) {
+            if (key === 'tanpa-tanggal') return 'TANGGAL TIDAK TERSEDIA';
+            const [year, month] = key.split('-').map(Number);
+            const date = new Date(year, month - 1, 1);
+            return date.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' }).toLocaleUpperCase('id-ID');
+        }
+
         function exportExcel() {
+            if (!mayExportReports()) return alert('Akses ditolak');
             const records = filteredRecords();
             if (!records.length) return alert('Tidak ada kasus untuk diekspor.');
             if (typeof XL === 'undefined') return alert('Fitur Excel tidak tersedia karena komponen ekspor gagal dimuat.');
-            const header = { font: { b: true, color: 'FFFFFF' }, fill: '315B9D', al: { h: 'center', v: 'center', wrap: true } },
-                border = { l: 'thin', r: 'thin', t: 'thin', b: 'thin' },
-                addHeaders = (sheet, labels) => {
-                    labels.forEach((label, column) => {
-                        sheet.set(0, column, label, { ...header, bd: border });
-                        sheet.colW(column, [0, 1, 2, 8, 9].includes(column) ? 24 : 18);
-                    });
-                },
-                cases = XL.Sheet('Daftar Kasus', { fit: 'width' }),
-                updates = XL.Sheet('Riwayat Pembaruan', { fit: 'width' }),
-                caseHeaders = ['Tanggal', 'Jenis', 'Karyawan / Lokasi', 'Departemen', 'Bagian', 'Keparahan', 'Nomor Mesin', 'Keterangan', 'Status', 'Kondisi Terkini', 'Dicatat Oleh'],
-                updateHeaders = ['Tanggal Kejadian', 'Jenis', 'Karyawan / Lokasi', 'Waktu Pembaruan', 'Status', 'Kondisi Terbaru', 'Keterangan Pembaruan', 'Dicatat Oleh'];
-            addHeaders(cases, caseHeaders);
-            addHeaders(updates, updateHeaders);
-            let updateRow = 1;
-            records.forEach((record, row) => {
-                accidentExportRows(record).forEach((value, column) => cases.set(row + 1, column, value, { bd: border }));
-                (Array.isArray(record.updates) ? record.updates : []).forEach(update => {
-                    const values = [
-                        record.incidentDate || '-',
-                        kindLabel(record.kind),
-                        listSummary(record),
-                        formatDateTime(update.at),
-                        statusLabel(record.kind, update.status),
-                        update.condition || '-',
-                        update.notes || '-',
-                        update.by || '-'
-                    ];
-                    values.forEach((value, column) => updates.set(updateRow, column, value, { bd: border }));
-                    updateRow++;
+            const border = { l: 'thin', r: 'thin', t: 'thin', b: 'thin' },
+                report = XL.Sheet('Record', { fit: 'width', orientation: 'landscape' });
+            const lastColumn = ACCIDENT_REPORT_HEADERS.length - 1,
+                titleStyle = { font: { sz: 18, b: true }, al: { h: 'center', v: 'center' } },
+                monthStyle = { font: { b: true, color: 'FFFFFF' }, fill: '70AD47', al: { h: 'left', v: 'center' }, bd: border },
+                reportHeader = { font: { b: true, color: 'FFFFFF' }, fill: 'C62828', al: { h: 'center', v: 'center', wrap: true }, bd: border },
+                bodyStyle = { al: { h: 'left', v: 'top', wrap: true }, bd: border };
+            const years = [...new Set(records.map(record => String(record.incidentDate || '').slice(0, 4)).filter(year => /^\d{4}$/.test(year)))];
+            const title = years.length === 1 ? `LAPORAN BULANAN KECELAKAAN KERJA (TAHUN ${years[0]})` : 'LAPORAN BULANAN KECELAKAAN KERJA',
+                filterSummary = `Jenis: ${filterKind === 'all' ? 'Semua jenis' : kindLabel(filterKind)} · Status: ${filterStatus === 'all' ? 'Semua status' : filterStatus}`;
+            report.set(0, 0, title, titleStyle).merge(0, 0, 0, lastColumn);
+            report.set(1, 0, `${filterSummary} · ${records.length} kasus · Dicetak: ${new Date().toLocaleDateString('id-ID')}`, { al: { h: 'center' } }).merge(1, 0, 1, lastColumn);
+            report.rowH(0, 30).rowH(1, 20);
+            const columnWidths = [6, 24, 14, 18, 18, 34, 20, 14, 8, 8, 36, 14, 28, 12, 14, 14, 10, 16, 28];
+            columnWidths.forEach((width, column) => report.colW(column, width));
+            let reportRow = 2;
+            ACCIDENT_REPORT_HEADERS.forEach((label, column) => {
+                report.set(reportRow, column, label, reportHeader);
+                if (ACCIDENT_REPORT_SUBHEADERS[column]) {
+                    report.set(reportRow + 1, column, ACCIDENT_REPORT_SUBHEADERS[column], reportHeader);
+                } else {
+                    report.merge(reportRow, column, reportRow + 1, column);
+                }
+            });
+            report.rowH(reportRow, 24).rowH(reportRow + 1, 28);
+            reportRow += 2;
+            monthlyAccidentGroups(records).forEach(group => {
+                report.set(reportRow, 0, accidentMonthLabel(group.key), monthStyle).merge(reportRow, 0, reportRow, lastColumn).rowH(reportRow, 22);
+                reportRow++;
+                group.items.forEach((record, index) => {
+                    const values = accidentReportRows(record, index + 1);
+                    values.forEach((value, column) => report.set(reportRow, column, value, bodyStyle));
+                    const longestCell = values.reduce((max, value, column) => Math.max(max, String(value || '').split('\n').reduce((lineMax, line) => Math.max(lineMax, Math.ceil(line.length / (columnWidths[column] || 12))), 1)), 1);
+                    report.rowH(reportRow, Math.min(120, Math.max(24, longestCell * 15)));
+                    reportRow++;
                 });
             });
-            XL.download('Laporan Kecelakaan Kerja.xlsx', { sheets: [cases, updates] });
+            report.name = years.length === 1 ? `Record ${years[0]}` : 'Record';
+            XL.download('Laporan Kecelakaan Kerja.xlsx', { sheets: [report] });
         }
 
         function exportPdf() {
+            if (!mayExportReports()) return alert('Akses ditolak');
             const records = filteredRecords();
             if (!records.length) return alert('Tidak ada kasus untuk diekspor.');
             const printWindow = window.open('', '_blank');
             if (!printWindow) return alert('Jendela PDF diblokir browser. Izinkan pop-up untuk membuat PDF.');
-            const text = value => esc(value == null || value === '' ? '-' : value),
+            const text = value => esc(value == null ? '' : value),
+                years = [...new Set(records.map(record => String(record.incidentDate || '').slice(0, 4)).filter(year => /^\d{4}$/.test(year)))],
+                title = years.length === 1 ? `LAPORAN BULANAN KECELAKAAN KERJA (TAHUN ${years[0]})` : 'LAPORAN BULANAN KECELAKAAN KERJA',
                 filterSummary = `Jenis: ${filterKind === 'all' ? 'Semua jenis' : kindLabel(filterKind)} · Status: ${filterStatus === 'all' ? 'Semua status' : filterStatus}`,
-                cards = records.map(record => {
-                    const values = accidentExportRows(record), labels = ['Tanggal Kejadian', 'Jenis', 'Karyawan / Lokasi', 'Departemen', 'Bagian', 'Keparahan', 'Nomor Mesin', 'Keterangan', 'Status', 'Kondisi Terkini', 'Dicatat Oleh'],
-                        details = labels.map((label, index) => `<div><dt>${text(label)}</dt><dd>${text(values[index])}</dd></div>`).join(''),
-                        updates = (Array.isArray(record.updates) ? record.updates : []).map(update => `<tr><td>${text(formatDateTime(update.at))}</td><td>${text(statusLabel(record.kind, update.status))}</td><td>${text(update.condition)}</td><td>${text(update.notes)}</td><td>${text(update.by)}</td></tr>`).join('');
-                    return `<article class="case"><h2>${text(listSummary(record))}</h2><dl>${details}</dl><h3>Riwayat Pembaruan</h3><table><thead><tr><th>Waktu</th><th>Status</th><th>Kondisi Terbaru</th><th>Keterangan</th><th>Dicatat Oleh</th></tr></thead><tbody>${updates || '<tr><td colspan="5">Belum ada pembaruan.</td></tr>'}</tbody></table></article>`;
-                }).join('');
+                reportGroups = monthlyAccidentGroups(records).map(group => `<tbody><tr class="month"><th colspan="${ACCIDENT_REPORT_HEADERS.length}">${text(accidentMonthLabel(group.key))}</th></tr>${group.items.map((record, index) => {
+                    const values = accidentReportRows(record, index + 1);
+                    return `<tr>${values.map((value, column) => column === 12 && String(record.repairEvidence || '').startsWith('data:image/')
+                        ? `<td><img src="${esc(record.repairEvidence)}" alt="Foto evidence perbaikan"></td>`
+                        : `<td>${text(value).replace(/\n/g, '<br>')}</td>`).join('')}</tr>`;
+                }).join('')}</tbody>`).join(''),
+                topHeaderHtml = ACCIDENT_REPORT_HEADERS.map((label, column) => ACCIDENT_REPORT_SUBHEADERS[column]
+                    ? `<th>${text(label)}</th>`
+                    : `<th rowspan="2">${text(label)}</th>`).join(''),
+                bottomHeaderHtml = ACCIDENT_REPORT_SUBHEADERS.map((label, column) => label
+                    ? `<th>${text(label)}</th>`
+                    : '').join(''),
+                columnWidths = [3, 10, 6, 7, 7, 12, 7, 5, 3, 3, 13, 5, 10, 4, 5, 5, 3, 6, 8],
+                totalColumnWidth = columnWidths.reduce((total, width) => total + width, 0);
             printWindow.document.open();
             printWindow.document.write(`<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Laporan Kecelakaan Kerja</title><style>
-                *{box-sizing:border-box}body{font:12px Arial,sans-serif;color:#1f2937;margin:24px}h1{font-size:21px;margin:0 0 6px}h2{font-size:16px;margin:0 0 12px;color:#1e3a8a}h3{font-size:13px;margin:16px 0 6px}.meta{color:#64748b;margin:0 0 18px}.case{border:1px solid #cbd5e1;border-radius:8px;padding:14px;margin-bottom:14px;break-inside:avoid}dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px;margin:0}dt{font-size:10px;color:#64748b}dd{margin:2px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}table{width:100%;border-collapse:collapse;margin-top:8px}th,td{border:1px solid #cbd5e1;padding:6px;text-align:left;vertical-align:top}th{background:#eaf1ff}
-                @page{size:A4 portrait;margin:12mm}@media print{body{margin:0}.case{break-inside:avoid}}
-            </style></head><body><h1>Laporan Kecelakaan Kerja</h1><p class="meta">${text(filterSummary)} · ${records.length} kasus · Dicetak ${text(new Date().toLocaleString('id-ID'))}</p>${cards}</body></html>`);
+                *{box-sizing:border-box}body{font:7px Arial,sans-serif;color:#1f2937;margin:0}h1{font-size:16px;text-align:center;margin:0 0 4px}.meta{text-align:center;color:#64748b;margin:0 0 10px}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #555;padding:3px;text-align:center;vertical-align:top;overflow-wrap:anywhere;white-space:normal}td img{max-width:100%;max-height:24mm;object-fit:contain}thead th{background:#c62828;color:#fff;font-size:7px}thead tr{break-inside:avoid}tbody .month th{background:#70ad47;color:#fff;text-align:left;font-size:9px;padding:5px}tbody tr:not(.month){break-inside:avoid}
+                @page{size:A3 landscape;margin:8mm}@media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+            </style></head><body><h1>${text(title)}</h1><p class="meta">${text(filterSummary)} · ${records.length} kasus · Dicetak ${text(new Date().toLocaleDateString('id-ID'))}</p><table><colgroup>${columnWidths.map(width => `<col style="width:${(width / totalColumnWidth * 100).toFixed(2)}%">`).join('')}</colgroup><thead><tr>${topHeaderHtml}</tr><tr>${bottomHeaderHtml}</tr></thead>${reportGroups}</table></body></html>`);
             printWindow.document.close();
             setTimeout(() => {
                 if (printWindow.closed) return;
@@ -445,7 +577,7 @@
         function renderList() {
             const statusFilterOptions = [...new Set(Object.values(STATUS_OPTIONS).flat().map(option => option.value))],
                 records = filteredRecords();
-            v.innerHTML = `<div class="accident-toolbar"><div><h2>Daftar kasus</h2><p style="color:var(--mut);margin:4px 0 0">${records.length} kasus ditampilkan dari ${db.accidents.length}</p></div><div class="accident-export-actions"><button class="btn g s" onclick="exportExcel()">Export Excel</button><button class="btn g s" onclick="exportPdf()">Export PDF</button>${canManage() ? '<button class="btn" onclick="openNew()">+ Catat kecelakaan</button>' : ''}</div></div>
+            v.innerHTML = `<div class="accident-toolbar"><div><h2>Daftar kasus</h2><p style="color:var(--mut);margin:4px 0 0">${records.length} kasus ditampilkan dari ${db.accidents.length}</p></div><div class="accident-export-actions">${mayExportReports() ? '<button class="btn g s" onclick="exportExcel()">Export Excel</button><button class="btn g s" onclick="exportPdf()">Export PDF</button>' : ''}${canManage() ? '<button class="btn" onclick="openNew()">+ Catat kecelakaan</button>' : ''}</div></div>
                 <div class="card">
                     <div class="accident-filters">
                         <div><label for="filterKind">Jenis pencatatan</label><select id="filterKind" onchange="filterKind=this.value;renderList()"><option value="all" ${filterKind === 'all' ? 'selected' : ''}>Semua jenis</option>${Object.entries(KIND_LABELS).map(([key, label]) => `<option value="${key}" ${filterKind === key ? 'selected' : ''}>${label}</option>`).join('')}</select></div>

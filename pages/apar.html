@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
@@ -420,6 +421,15 @@
     }
 
     @media (max-width: 640px) {
+      .apar-inspection-scan-actions {
+        flex: 1 0 100%
+      }
+
+      .apar-inspection-scan-actions .apar-scan-button {
+        width: 100%;
+        min-height: 44px
+      }
+
       .apar-inspection-fields .lbl {
         font-size: 13px;
         margin-bottom: 6px
@@ -605,6 +615,9 @@
         const USER = (typeof me === 'function' && me()) || { nama: 'Admin SHE' };
         const AUTH_DB = load();
         const canManageApar = () => canManageModule(USER, 'apar', AUTH_DB);
+        const mayExportReports = () => canExportReports(USER, AUTH_DB);
+        const isAparInspector = () => USER.activeRole === 'inspektur' && canManageApar();
+        const canScanApar = () => hasRole(USER, 'admin', AUTH_DB) || isAparInspector();
         const isPetugasApar = () => hasRole(USER, 'petugas_apar', AUTH_DB);
         const isPicApar = () => hasRole(USER, 'pic_area', AUTH_DB) && canAccessModule(USER, 'apar_followup', AUTH_DB);
         const visibleApars = () => db.apars.filter(item => canViewData(USER, item, 'apar', AUTH_DB));
@@ -634,10 +647,30 @@
           if (!db || db.v !== 1) { db = seed(); dbSave(); }
           let changed = false;
           if (!Array.isArray(db.fin)) { db.fin = []; changed = true; }
-          if (!Array.isArray(db.hargaDasar)) { db.hargaDasar = []; changed = true; }
-          db.hargaDasar.forEach(record => {
-            if (!Object.prototype.hasOwnProperty.call(record, 'hargaBeliBaru')) {
-              const oldPrice = Number(record.harga);
+          if (!Array.isArray(db.assetCatalog)) {
+            db.assetCatalog = (Array.isArray(db.hargaDasar) ? db.hargaDasar : []).map(record => ({
+              id: record.id || uid(), kategori: 'apar', jenisApar: record.jenisApar, ukuran: record.ukuran,
+              hargaRefill: record.harga == null ? null : Number(record.harga),
+              hargaBeliBaru: Object.prototype.hasOwnProperty.call(record, 'hargaBeliBaru')
+                ? (record.hargaBeliBaru == null ? null : Number(record.hargaBeliBaru))
+                : (record.harga == null ? null : Number(record.harga))
+            }));
+            changed = true;
+          }
+          (Array.isArray(db.hargaDasar) ? db.hargaDasar : []).forEach(record => {
+            if (db.assetCatalog.some(asset => asset.kategori === 'apar' && asset.jenisApar === record.jenisApar && asset.ukuran === record.ukuran)) return;
+            db.assetCatalog.push({
+              id: record.id || uid(), kategori: 'apar', jenisApar: record.jenisApar, ukuran: record.ukuran,
+              hargaRefill: record.harga == null ? null : Number(record.harga),
+              hargaBeliBaru: Object.prototype.hasOwnProperty.call(record, 'hargaBeliBaru')
+                ? (record.hargaBeliBaru == null ? null : Number(record.hargaBeliBaru))
+                : (record.harga == null ? null : Number(record.harga))
+            });
+            changed = true;
+          });
+          db.assetCatalog.forEach(record => {
+            if (record.kategori === 'apar' && !Object.prototype.hasOwnProperty.call(record, 'hargaBeliBaru')) {
+              const oldPrice = Number(record.hargaRefill);
               record.hargaBeliBaru = Number.isFinite(oldPrice) && oldPrice >= 0 ? oldPrice : null;
               changed = true;
             }
@@ -688,19 +721,29 @@
           });
           if (Array.isArray(db.hargaSparepart)) {
             db.hargaSparepart.forEach(price => {
-              const item = (db.items || []).find(entry => String(entry.nama || '').toLowerCase() === String(price.jenisSparepart || '').toLowerCase());
+              const name = String(price.jenisSparepart || '').trim();
               const amount = Number(price.harga);
-              if (item && (item.hargaSparepart == null || item.hargaSparepart === '') && Number.isFinite(amount) && amount >= 0) {
-                item.hargaSparepart = amount;
-                changed = true;
-              }
+              if (!name || !Number.isFinite(amount) || amount < 0 ||
+                db.assetCatalog.some(item => item.kategori === 'sparepart' && String(item.nama || '').toLowerCase() === name.toLowerCase())) return;
+              db.assetCatalog.push({ id: uid(), kategori: 'sparepart', nama: name, harga: amount, active: true });
+              changed = true;
             });
             delete db.hargaSparepart;
             changed = true;
-          } else if (Object.prototype.hasOwnProperty.call(db, 'hargaSparepart')) {
-            delete db.hargaSparepart;
-            changed = true;
           }
+          (db.items || []).forEach(item => {
+            const amount = Number(item.hargaSparepart);
+            if (item.hargaSparepart != null && item.hargaSparepart !== '' && Number.isFinite(amount) && amount >= 0 &&
+              !db.assetCatalog.some(asset => asset.kategori === 'sparepart' && String(asset.nama || '').toLowerCase() === String(item.nama || '').toLowerCase())) {
+              db.assetCatalog.push({ id: uid(), kategori: 'sparepart', nama: item.nama, harga: amount, active: item.active !== false });
+              changed = true;
+            }
+            if (Object.prototype.hasOwnProperty.call(item, 'hargaSparepart')) {
+              delete item.hargaSparepart;
+              changed = true;
+            }
+          });
+          if (Object.prototype.hasOwnProperty.call(db, 'hargaDasar')) { delete db.hargaDasar; changed = true; }
           if (Object.prototype.hasOwnProperty.call(db, 'vendors')) { delete db.vendors; changed = true; }
           if (Object.prototype.hasOwnProperty.call(db, 'needs')) { delete db.needs; changed = true; }
           if (Object.prototype.hasOwnProperty.call(db, 'perpindahan')) { delete db.perpindahan; changed = true; }
@@ -718,7 +761,7 @@
           const LOK = ['Dekat pintu masuk', 'Sisi kiri ruangan', 'Sisi kanan ruangan', 'Dekat panel listrik', 'Tengah area', 'Dekat tangga', 'Belakang area', 'Samping pintu keluar'];
           const PETUGAS = ['Budi Santoso', 'Siti Aminah', 'Agus Prasetyo', 'Rina Wulandari'];
           const KET = { i1: ['Tekanan kurang', 'Tabung berkarat', 'Tabung penyok'], i2: ['Pin longgar', 'Pin hilang'], i3: ['Segel putus', 'Segel tidak ada'], i4: ['Selang retak', 'Selang getas'], i5: ['Nozzle tersumbat', 'Nozzle retak'] };
-          const d = { v: 1, areas: [], items: [], apars: [], insp: [], pakai: [], hargaDasar: [], fin: [] };
+          const d = { v: 1, areas: [], items: [], apars: [], insp: [], pakai: [], assetCatalog: [], fin: [] };
           ['Tabung', 'Pin', 'Segel Pin', 'Selang', 'Nozzle'].forEach((n, i) => d.items.push({ id: 'i' + (i + 1), nama: n, active: true }));
           const cy = NOW.getFullYear(), cm = NOW.getMonth(), cd = NOW.getDate();
           let kn = 0;
@@ -813,6 +856,7 @@
 
         /* ---------- export Excel (.xlsx asli, pakai js/xlsx-lite.js) ---------- */
         function exportX(name, head, rows) {
+          if (!mayExportReports()) return toast('Akses ditolak', 'err');
           if (typeof XL === 'undefined') return toast('xlsx-lite.js belum dimuat', 'err');
           const border = { l: 'thin', r: 'thin', t: 'thin', b: 'thin' },
             header = { font: { b: 1, color: 'FFFFFF' }, fill: '315B9D', al: { h: 'center', v: 'center', wrap: 1 }, bd: border },
@@ -830,7 +874,15 @@
           const m = $('#modal'); m.innerHTML = `<div class="pop bg-white rounded-xl shadow-xl w-full ${w || 'max-w-lg'} max-h-[92vh] flex flex-col overflow-hidden">${html}</div>`;
           m.classList.remove('hidden'); m.classList.add('flex'); document.body.style.overflow = 'hidden';
         }
-        function closeM() { const m = $('#modal'); m.classList.add('hidden'); m.classList.remove('flex'); m.innerHTML = ''; document.body.style.overflow = ''; }
+        let aparScanStream = null, aparScanFrame = 0, aparScanRequest = 0;
+        function stopAparScanner() {
+          aparScanRequest++;
+          if (aparScanFrame) cancelAnimationFrame(aparScanFrame);
+          aparScanFrame = 0;
+          if (aparScanStream) aparScanStream.getTracks().forEach(track => track.stop());
+          aparScanStream = null;
+        }
+        function closeM() { stopAparScanner(); const m = $('#modal'); m.classList.add('hidden'); m.classList.remove('flex'); m.innerHTML = ''; document.body.style.overflow = ''; }
         $('#modal').addEventListener('mousedown', e => { if (e.target.id === 'modal') closeM(); });
         document.addEventListener('keydown', e => { if (e.key === 'Escape') closeM(); });
         const mHead = (t, sub) => `<div class="apar-modal-head bg-[#1e273e] text-white px-5 py-3.5 flex items-center justify-between flex-shrink-0"><div><h3 class="font-bold text-sm tracking-wide">${t}</h3>${sub ? `<p class="text-[11px] text-slate-400 mt-0.5">${sub}</p>` : ''}</div><button onclick="APR.close()" class="text-slate-400 hover:text-white text-base"><i class="fa-solid fa-xmark"></i></button></div>`;
@@ -875,7 +927,7 @@
 
         /* ---------- potongan tampilan ---------- */
         const card = (h, cls) => `<div class="apar-card bg-white p-4 md:p-5 rounded-xl shadow-sm border border-slate-200 ${cls || ''}">${h}</div>`;
-        const head = (t, sub, right) => `<div class="flex flex-wrap items-center justify-between gap-3"><div><h2 class="text-lg md:text-xl font-semibold text-slate-800">${t}</h2>${sub ? `<p class="text-xs text-slate-500 mt-0.5">${sub}</p>` : ''}</div><div class="flex flex-wrap gap-2">${right || ''}</div></div>`;
+        const head = (t, sub, right, rightClass = '') => `<div class="flex flex-wrap items-center justify-between gap-3"><div><h2 class="text-lg md:text-xl font-semibold text-slate-800">${t}</h2>${sub ? `<p class="text-xs text-slate-500 mt-0.5">${sub}</p>` : ''}</div><div class="flex flex-wrap gap-2 ${rightClass}">${right || ''}</div></div>`;
         const fld = (l, h) => `<div><label class="lbl">${l}</label>${h}</div>`;
         const fsel = (id, k, label, o) => fld(label, `<select class="inp" onchange="APR.f('${id}','${k}',this.value)">${o}</select>`);
         const fdate = (id, k, label) => fld(label, `<input type="date" class="inp" value="${fl(id)[k] || ''}" onchange="APR.f('${id}','${k}',this.value)">`);
@@ -898,6 +950,7 @@
           return visibleInspections().filter(item => item.date >= from && item.date <= to).sort((a, b) => b.date.localeCompare(a.date));
         }
         function dashboardExport(kind) {
+          if (!mayExportReports()) return toast('Akses ditolak', 'err');
           const records = dashboardExportRecords();
           if (!records.length) return toast('Tidak ada inspeksi APAR pada periode yang dipilih.', 'err');
           const areaRows = db.areas.map(area => {
@@ -971,6 +1024,10 @@
           const D = ST.dash, a = D.s + '-01', b = D.e + '-31';
           const canSeeFin = canAccessModule(USER, 'keuangan', AUTH_DB);
           const ins = visibleInspections().filter(x => x.date >= a && x.date <= b), good = ins.filter(isGood).length;
+          const dashboardAlertApars = visibleApars().filter(item => item.active);
+          const dashboardInspectedAparIds = new Set(ins.map(item => item.aparId));
+          const nExp = dashboardAlertApars.filter(isExp).length;
+          const nBelum = dashboardAlertApars.filter(item => !isExp(item) && !dashboardInspectedAparIds.has(item.id)).length;
           const dashboardFollowups = visibleInspections().flatMap(inspection => {
             const aparItem = apar(inspection.aparId);
             if (!aparItem) return [];
@@ -980,16 +1037,16 @@
             });
           }).sort((left, right) => String(right.lastUpdate && right.lastUpdate.at || right.inspection.date).localeCompare(String(left.lastUpdate && left.lastUpdate.at || left.inspection.date)));
           const followupCounts = dashboardFollowups.reduce((counts, row) => {
-            const status = ['open', 'diproses', 'menunggu_verifikasi', 'selesai'].includes(row.item.followupStatus) ? row.item.followupStatus : 'open';
+            const status = ['open', 'diproses', 'selesai'].includes(row.item.followupStatus) ? row.item.followupStatus : 'open';
             counts[status]++;
             return counts;
-          }, { open: 0, diproses: 0, menunggu_verifikasi: 0, selesai: 0 });
-          const followupDashboardCard = card(`<div class="flex flex-wrap items-center justify-between gap-2 mb-3"><h3 class="text-sm font-bold text-slate-800">Tindak Lanjut Temuan APAR</h3><div class="flex flex-wrap gap-2"><span class="bdg y">Open ${followupCounts.open}</span><span class="bdg b">Diproses ${followupCounts.diproses}</span><span class="bdg b">Menunggu Verifikasi ${followupCounts.menunggu_verifikasi || 0}</span><span class="bdg g">Selesai ${followupCounts.selesai}</span></div></div>
+          }, { open: 0, diproses: 0, selesai: 0 });
+          const followupDashboardCard = card(`<div class="flex flex-wrap items-center justify-between gap-2 mb-3"><h3 class="text-sm font-bold text-slate-800">Tindak Lanjut Temuan APAR</h3><div class="flex flex-wrap gap-2"><span class="bdg y">Open ${followupCounts.open}</span><span class="bdg b">Diproses ${followupCounts.diproses}</span><span class="bdg g">Selesai ${followupCounts.selesai}</span></div></div>
             ${dashboardFollowups.length ? `<div class="overflow-x-auto"><table class="tb"><thead><tr><th>Tanggal Inspeksi</th><th>Kode APAR</th><th>Area</th><th>Komponen</th><th>Catatan PIC</th><th>Status</th><th>Pembaruan Terakhir</th></tr></thead><tbody>${dashboardFollowups.slice(0, 10).map(row => {
-              const status = ['open', 'diproses', 'menunggu_verifikasi', 'selesai'].includes(row.item.followupStatus) ? row.item.followupStatus : 'open';
-              const statusLabel = followupStatusLabels[status] || 'Open';
+              const status = ['open', 'diproses', 'selesai'].includes(row.item.followupStatus) ? row.item.followupStatus : 'open';
+              const statusLabel = status === 'diproses' ? 'Diproses' : status === 'selesai' ? 'Selesai' : 'Open';
               const lastUpdate = row.lastUpdate;
-              return `<tr><td class="nw">${fmtD(row.inspection.date)}</td><td>${esc(row.apar.kode)}</td><td>${esc(areaNm(row.areaId))}</td><td>${esc(row.item.nama)}</td><td>${esc(row.item.followupNotes) || '-'}</td><td><span class="bdg ${aparFollowupBadge(status)}">${statusLabel}</span></td><td>${lastUpdate ? `${esc(lastUpdate.by)} · ${new Date(lastUpdate.at).toLocaleString('id-ID')}` : 'Belum diperbarui'}</td></tr>`;
+              return `<tr><td class="nw">${fmtD(row.inspection.date)}</td><td>${esc(row.apar.kode)}</td><td>${esc(areaNm(row.areaId))}</td><td>${esc(row.item.nama)}</td><td>${esc(row.item.followupNotes) || '-'}</td><td><span class="bdg ${status === 'selesai' ? 'g' : status === 'diproses' ? 'b' : 'y'}">${statusLabel}</span></td><td>${lastUpdate ? `${esc(lastUpdate.by)} · ${new Date(lastUpdate.at).toLocaleString('id-ID')}` : 'Belum diperbarui'}</td></tr>`;
             }).join('')}</tbody></table></div>${dashboardFollowups.length > 10 ? `<p class="mt-2 text-right text-xs text-slate-400">Menampilkan 10 dari ${dashboardFollowups.length} temuan.</p>` : ''}` : '<p class="text-xs text-slate-400">Tidak ada temuan pada periode ini.</p>'}`);
           const exp = canSeeFin ? sum(db.fin.filter(f => f.tgl >= a && f.tgl <= b).map(f => f.biaya)) : 0;
           const inspectedAparIds = new Set(visibleInspections().map(item => item.aparId));
@@ -998,7 +1055,6 @@
             const aps = act.filter(x => x.areaId === ar.id), ids = new Set(aps.map(x => x.id)), mine = ins.filter(x => ids.has(x.aparId));
             return { no: i + 1, area: ar.nama, total: aps.length, sudah: new Set(mine.map(x => x.aparId)).size, good: mine.filter(isGood).length, ng: mine.filter(x => !isGood(x)).length };
           }).filter(r => r.total);
-          const nExp = act.filter(isExp).length, doneIds = new Set(ins.map(x => x.aparId)), nBelum = act.filter(x => !doneIds.has(x.id)).length;
           const [ey, em] = D.e.split('-').map(Number), lastDay = new Date(ey, em, 0).getDate();
           const stat = (bg, t, v, ic, extra) => `<div class="${bg} text-white p-5 rounded-xl shadow-sm flex flex-col justify-between h-28 md:h-32 relative overflow-hidden"><div class="z-10"><h3 class="text-xs font-bold uppercase tracking-wider text-white/90">${t}</h3><p class="text-3xl md:text-4xl font-extrabold mt-2 tracking-tight">${v}</p></div><div class="absolute right-4 bottom-3 text-white/20 text-5xl md:text-6xl pointer-events-none"><i class="fa-solid ${ic}"></i></div>${extra || ''}</div>`;
           view.innerHTML = `<h2 class="text-lg md:text-xl font-semibold text-slate-800">Halo ${esc(USER.nama)}</h2>
@@ -1012,8 +1068,8 @@
       ${card(`<h3 class="text-sm font-bold text-slate-800 mb-4">Grafik Inspeksi APAR</h3><div class="h-64 w-full relative"><canvas id="cIns"></canvas></div>`)}
       ${canSeeFin ? card(`<h3 class="text-sm font-bold text-slate-800 mb-4">Grafik Pengeluaran Bulanan ${ey}</h3><div class="h-44 w-full relative"><canvas id="cExp"></canvas></div>`) : ''}
       <div class="space-y-2" id="alerts">
-        ${nExp && !isPetugasApar() ? `<div class="bg-[#f87171] text-white p-3 px-4 rounded-lg shadow-sm flex items-center justify-between text-xs"><div><p class="font-bold tracking-wide uppercase text-[11px]">PERINGATAN KADALUARSA!</p><p class="text-white/90 mt-0.5">${nExp} APAR sudah kadaluarsa, mohon segera refill</p></div><a href="#kadaluarsa" class="btn bg-white/20 hover:bg-white/30 text-white btn-s">Lihat</a></div>` : ''}
-        ${nBelum && !isPetugasApar() ? `<div class="bg-[#facc15] text-slate-900 p-3 px-4 rounded-lg shadow-sm flex items-center justify-between text-xs"><div><p class="font-bold tracking-wide uppercase text-[11px]">APAR BELUM INSPEKSI!</p><p class="text-slate-800 mt-0.5">${nBelum} APAR belum diinspeksi pada periode ini</p></div><a href="#belum" class="btn bg-black/10 hover:bg-black/20 text-slate-900 btn-s">Lihat</a></div>` : ''}
+        ${nExp ? `<div class="bg-[#f87171] text-white p-3 px-4 rounded-lg shadow-sm flex items-center justify-between text-xs"><div><p class="font-bold tracking-wide uppercase text-[11px]">PERINGATAN KADALUARSA!</p><p class="text-white/90 mt-0.5">${nExp} APAR sudah kadaluarsa, mohon segera refill</p></div><a href="#kadaluarsa" class="btn bg-white/20 hover:bg-white/30 text-white btn-s">Lihat</a></div>` : ''}
+        ${nBelum ? `<div class="bg-[#facc15] text-slate-900 p-3 px-4 rounded-lg shadow-sm flex items-center justify-between text-xs"><div><p class="font-bold tracking-wide uppercase text-[11px]">APAR BELUM INSPEKSI!</p><p class="text-slate-800 mt-0.5">${nBelum} APAR belum diinspeksi pada periode ini</p></div><a href="#belum" class="btn bg-black/10 hover:bg-black/20 text-slate-900 btn-s">Lihat</a></div>` : ''}
       </div></div>
     <div class="min-w-0">${card(`<h3 class="text-sm font-bold text-slate-800">Rekap Inspeksi Bulanan</h3><p class="text-[11px] text-slate-400 font-medium mb-3">1 ${BLN[+D.s.slice(5) - 1]} ${D.s.slice(0, 4)} hingga ${lastDay} ${BLN[em - 1]} ${ey}</p>
       <div class="max-h-72 overflow-auto rounded-lg" aria-label="Daftar rekap inspeksi per area"><table class="tb"><thead class="sticky top-0 z-10 bg-slate-50"><tr><th class="text-center">No</th><th>Area</th><th class="text-center">Total</th><th class="text-center">Sudah</th></tr></thead><tbody>
@@ -1351,16 +1407,18 @@
           toast(`${insertedCount} APAR baru ditambahkan, ${updatedCount} APAR diperbarui; ${rows.length - accepted.length} baris dilewati.`);
         }
         function pApar() {
-          // REVISI: tampilkan hanya informasi yang diperlukan untuk inspeksi APAR.
-          view.innerHTML = head('Master APAR', 'Daftar APAR aktif dan status inspeksi bulan berjalan', canManageApar() ? `<button class="btn btn-g" onclick="APR.openAparImport()"><i class="fa-solid fa-file-import"></i> Impor Excel</button><button class="btn btn-p" onclick="APR.aparForm()"><i class="fa-solid fa-plus"></i> Add APAR</button>` : '')
+          view.innerHTML = head('Asset APAR', 'Kelola aset APAR beserta harga Refill, Beli Baru, dan sparepart', canManageApar() ? `<button class="btn btn-g" onclick="APR.openAparImport()"><i class="fa-solid fa-file-import"></i> Impor Excel</button><button class="btn btn-p" onclick="APR.aparForm()"><i class="fa-solid fa-plus"></i> Add APAR</button>` : '')
             + card(tbl('apar', [
               { h: 'Kode APAR', c: a => `<b class="text-slate-700">${esc(a.kode)}</b>` },
               { h: 'Area / Lokasi', c: a => `${esc(areaNm(a.areaId))}${a.lokasi ? `<br><span class="text-xs text-slate-500">${esc(a.lokasi)}</span>` : ''}` },
               { h: 'Jenis', c: a => esc(`${a.jenis} · ${a.isi}`) },
               { h: 'Ukuran', c: a => `${esc(a.ukuran)} ${esc(a.satuan)}` },
               { h: 'Tanggal Expired', cls: 'nw', c: a => validDate(a.exp) ? fmtD(a.exp) : '<span class="text-slate-400">Belum diatur</span>' },
-              { h: 'Status Inspeksi Bulan Ini', c: inspectionStatus }
-            ], getApar));
+              { h: 'Status Inspeksi Bulan Ini', c: inspectionStatus },
+              ...(canManageApar() ? [{ h: 'Aksi', c: a => acts(ab('e', 'fa-pen', `APR.aparForm('${a.id}')`, 'Edit'), ab('q', 'fa-qrcode', `APR.qr('${a.id}')`, 'QR APAR'), ab('d', 'fa-trash', `APR.aparDel('${a.id}')`, 'Hapus APAR')) }] : [])
+            ], getApar))
+            + card(`<div class="flex flex-wrap items-center justify-between gap-3 mb-3"><div><h3 class="font-bold text-slate-800">Harga Aset APAR</h3><p class="text-xs text-slate-500">Harga Refill dan Beli Baru berdasarkan jenis serta ukuran aset APAR.</p></div><button class="btn btn-g" onclick="APR.basePriceForm()"><i class="fa-solid fa-plus"></i> Tambah Harga APAR</button></div>${basePriceRows()}`)
+            + card(`<div class="flex flex-wrap items-center justify-between gap-3 mb-3"><div><h3 class="font-bold text-slate-800">Master Sparepart</h3><p class="text-xs text-slate-500">Harga dari master ini digunakan otomatis saat mencatat transaksi sparepart di Keuangan.</p></div><button class="btn btn-g" onclick="APR.assetSparepartForm()"><i class="fa-solid fa-plus"></i> Tambah Sparepart</button></div>${assetSparepartRows()}`);
         }
         function aparForm(id, preselectedAreaId) {
           if (!canManageApar()) return toast('Akses ditolak', 'err');
@@ -1398,11 +1456,14 @@
           const selectedApar = active.find(a => a.id === selected);
           const selectedArea = selectedApar ? selectedApar.areaId : '';
           ST.insApar = selected;
-          view.innerHTML = head('Inspeksi APAR', 'Periksa APAR aktif setiap bulan; APAR expired harus direfill dan diinspeksi ulang')
+          view.innerHTML = head('Inspeksi APAR', 'Periksa APAR aktif setiap bulan; APAR expired harus direfill dan diinspeksi ulang',
+            canScanApar() ? `<button type="button" class="btn btn-p apar-scan-button" onclick="APR.scanApar()"><i class="fa-solid fa-qrcode"></i> Scan QR APAR</button>` : '',
+            canScanApar() ? 'apar-inspection-scan-actions' : '')
             + card(`<div class="apar-inspection-fields grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 items-end">
               ${fld('Area', `<select id="insArea" class="inp" onchange="APR.insAreaSelect()">${opts(db.areas.filter(area => active.some(a => a.areaId === area.id)).map(area => [area.id, area.nama]), selectedArea, '— pilih area —')}</select>`)}
               ${fld('Kode APAR', `<select id="insApar" class="inp" onchange="APR.insSelect()" ${selectedArea ? '' : 'disabled'}>${opts(active.filter(a => a.areaId === selectedArea).map(a => [a.id, `${a.kode}${a.lokasi ? ` — ${a.lokasi}` : ''}`]), selected, '— pilih kode APAR —')}</select>`)}
               ${fld('Tanggal Inspeksi / Refill', `<input id="insDate" type="date" class="inp" value="${TODAY}">`)}
+              ${isAparInspector() ? fld('Inspektur', `<input class="inp" value="${esc(USER.nama)}" readonly>`) : ''}
               ${fld('Tanggal Kadaluarsa Baru', `<input id="insExp" type="date" class="inp" onchange="APR.locationPreview()">`)}
               ${fld('Bagian Pemilik', `<input id="insOwner" class="inp" placeholder="Isi bagian pemilik APAR" maxlength="100">`)}
             </div>
@@ -1418,14 +1479,13 @@
             <p class="apar-inspection-hint mt-2 text-xs text-slate-500">Koordinat diambil hanya saat tombol ditekan. Jika izin lokasi ditolak, sistem menggunakan koordinat APAR yang tersimpan bila tersedia.</p>
             <div class="mt-5">
               <h3 class="text-sm font-bold text-slate-800 mb-2">Hasil Pemeriksaan</h3>
-              <div class="apar-inspection-items overflow-x-auto rounded-lg border border-slate-200"><table class="tb apar-inspection-table"><thead><tr><th>Item Check</th><th>Nilai</th><th>Keterangan</th><th>Foto</th><th>Perbaikan</th></tr></thead><tbody>
+              <div class="apar-inspection-items overflow-x-auto rounded-lg border border-slate-200"><table class="tb apar-inspection-table"><thead><tr><th>Item Check</th><th>Nilai</th><th>Keterangan</th><th>Foto</th></tr></thead><tbody>
                 ${db.items.filter(x => x.active).map(x => `<tr>
                   <td class="font-semibold">${esc(x.nama)}</td>
                   <td><label class="apar-mobile-label" for="insNilai_${x.id}">Nilai</label><select id="insNilai_${x.id}" class="inp" onchange="APR.insItemStatus('${x.id}')"><option value="">Pilih</option><option value="baik">Baik</option><option value="rusak">Rusak</option><option value="tidak ada">Tidak ada</option></select></td>
                   <td><label class="apar-mobile-label" for="insKet_${x.id}">Keterangan</label><input id="insKet_${x.id}" class="inp" placeholder="Keterangan"></td>
                   <td><label class="apar-mobile-label" for="insItemFoto_${x.id}">Foto <span id="insFotoRequired_${x.id}" class="text-rose-500 hidden">*</span></label><input id="insItemFoto_${x.id}" type="file" accept="image/*" class="inp"></td>
-                  <td><label class="apar-mobile-label" for="insPerbaikan_${x.id}">Perbaikan</label><select id="insPerbaikan_${x.id}" class="inp"><option value="">-</option><option value="sesuai">Sesuai</option><option value="tidak sesuai">Tidak sesuai</option></select></td>
-                </tr>`).join('') || '<tr><td colspan="5" class="text-center text-slate-400">Aktifkan item check terlebih dahulu.</td></tr>'}
+                </tr>`).join('') || '<tr><td colspan="4" class="text-center text-slate-400">Aktifkan item check terlebih dahulu.</td></tr>'}
               </tbody></table></div>
             </div>
             <div class="mt-5 rounded-lg border border-slate-200 bg-slate-50 p-4">
@@ -1435,10 +1495,6 @@
                 ${fld('Status Penggunaan', `<select id="insUsageStatus" class="inp" onchange="APR.toggleUsageCondition()"><option value="belum" selected>Tidak digunakan</option><option value="sudah">Digunakan</option></select>`)}
                 ${fld('Kondisi APAR', `<select id="insUsageCondition" class="inp" disabled><option value="">— pilih kondisi jika digunakan —</option><option value="Baik">Baik</option><option value="Rusak">Rusak</option><option value="Tidak ada">Tidak ada</option></select>`)}
               </div>
-            </div>
-            <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
-              ${fld('Foto Bukti Inspeksi (opsional)', `<input id="insFoto" type="file" accept="image/*" class="inp">`)}
-              <div class="text-xs text-slate-500">Tipe file harus gambar; ukuran maksimal 5 MB per file.</div>
             </div>
             <div class="apar-inspection-submit mt-5 flex justify-end"><button class="btn btn-p" onclick="APR.saveInspection()"><i class="fa-solid fa-floppy-disk"></i> Simpan Inspeksi</button></div>`);
           toggleUsageCondition();
@@ -1494,6 +1550,105 @@
               ? 'APAR aktif tetap masuk pengecekan bulanan selama belum diperiksa pada bulan ini, meskipun belum expired.'
               : 'Tanggal kadaluarsa APAR belum diatur. Isi tanggal kadaluarsa saat melakukan inspeksi bulanan.';
           locationPreview();
+        }
+
+        function scanApar() {
+          if (!canScanApar()) return toast('Fitur scan QR hanya tersedia untuk Admin atau Inspektur.', 'err');
+          const supported = typeof window.BarcodeDetector === 'function' || typeof window.jsQR === 'function';
+          openM(mHead('Scan QR APAR', 'Arahkan kamera ke QR pada APAR yang akan diperiksa.')
+            + `<div class="p-5 overflow-y-auto">
+              <video id="aparScanVideo" class="w-full max-h-[55vh] rounded-lg bg-slate-950 object-contain ${supported ? '' : 'hidden'}" playsinline muted></video>
+              <p id="aparScanStatus" class="mt-3 text-sm text-slate-600" role="status">${supported ? 'Menyiapkan kamera…' : 'Pemindai QR otomatis tidak tersedia. Masukkan kode APAR secara manual.'}</p>
+              <div class="mt-4 flex gap-2"><input id="aparScanCode" class="inp" placeholder="Kode APAR" autocomplete="off"><button type="button" class="btn btn-g" onclick="APR.resolveScanCode()">Cari</button></div>
+              <div class="flex justify-end mt-4"><button type="button" class="btn btn-g" onclick="APR.close()">Tutup</button></div>
+            </div>`, 'max-w-lg');
+          if (!supported) return;
+          startAparScanner();
+        }
+
+        async function startAparScanner() {
+          const requestId = ++aparScanRequest, status = $('#aparScanStatus');
+          if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            status.textContent = 'Kamera tidak tersedia. Periksa izin kamera atau masukkan kode APAR secara manual.';
+            return;
+          }
+          try {
+            const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+            if (requestId !== aparScanRequest || !$('#aparScanVideo')) {
+              stream.getTracks().forEach(track => track.stop());
+              return;
+            }
+            aparScanStream = stream;
+            const video = $('#aparScanVideo');
+            video.srcObject = stream;
+            await video.play();
+            const detector = typeof window.BarcodeDetector === 'function'
+              ? new window.BarcodeDetector({ formats: ['qr_code'] })
+              : null;
+            const canvas = detector ? null : document.createElement('canvas');
+            const context = canvas && canvas.getContext('2d', { willReadFrequently: true });
+            if (!detector && (!context || typeof window.jsQR !== 'function')) {
+              status.textContent = 'Pemindai QR otomatis tidak tersedia. Masukkan kode APAR secara manual.';
+              stopAparScanner();
+              return;
+            }
+            let lastFallbackScan = 0;
+            const detect = async () => {
+              if (requestId !== aparScanRequest || !$('#aparScanVideo')) return;
+              try {
+                if (video.readyState >= 2) {
+                  let rawValue = '';
+                  if (detector) {
+                    const codes = await detector.detect(video);
+                    rawValue = codes.length ? codes[0].rawValue : '';
+                  } else if (Date.now() - lastFallbackScan >= 150) {
+                    lastFallbackScan = Date.now();
+                    canvas.width = video.videoWidth;
+                    canvas.height = video.videoHeight;
+                    context.drawImage(video, 0, 0, canvas.width, canvas.height);
+                    const image = context.getImageData(0, 0, canvas.width, canvas.height);
+                    const code = window.jsQR(image.data, image.width, image.height, { inversionAttempts: 'dontInvert' });
+                    rawValue = code ? code.data : '';
+                  }
+                  if (rawValue) return resolveScannedApar(rawValue);
+                }
+              } catch (error) {
+                status.textContent = 'Gagal membaca QR. Pastikan kode terlihat jelas atau masukkan kode APAR secara manual.';
+                stopAparScanner();
+                return;
+              }
+              aparScanFrame = requestAnimationFrame(detect);
+            };
+            status.textContent = 'Kamera aktif. Arahkan QR ke dalam tampilan kamera.';
+            detect();
+          } catch (error) {
+            if (requestId !== aparScanRequest) return;
+            stopAparScanner();
+            status.textContent = error && error.name === 'NotAllowedError'
+              ? 'Izin kamera ditolak. Izinkan kamera di browser atau masukkan kode APAR secara manual.'
+              : 'Kamera gagal dibuka. Gunakan HTTPS atau localhost, periksa izin kamera, atau masukkan kode APAR secara manual.';
+          }
+        }
+
+        function resolveScanCode() {
+          if (!canScanApar()) return toast('Fitur scan QR hanya tersedia untuk Admin atau Inspektur.', 'err');
+          resolveScannedApar($('#aparScanCode').value);
+        }
+
+        function resolveScannedApar(rawValue) {
+          if (!canScanApar()) return toast('Fitur scan QR hanya tersedia untuk Admin atau Inspektur.', 'err');
+          const code = String(rawValue || '').trim().replace(/^APAR:/i, '').trim();
+          const scanned = db.apars.find(item => String(item.kode || '').toLowerCase() === code.toLowerCase());
+          const status = $('#aparScanStatus');
+          if (!scanned || !scanned.active || !visibleApars().some(item => item.id === scanned.id)) {
+            if (status) status.textContent = 'APAR tidak ditemukan, tidak aktif, atau berada di luar area tugas Anda.';
+            return;
+          }
+          const alreadyInspecting = location.hash.replace(/^#\/?/, '') === 'inspeksi';
+          ST.insApar = scanned.id;
+          closeM();
+          if (alreadyInspecting) render();
+          else location.hash = '#inspeksi';
         }
 
         function insItemStatus(itemId) {
@@ -1568,12 +1723,12 @@
           if (!activeItems.length) return toast('Aktifkan item check sebelum melakukan inspeksi.', 'err');
           const rows = activeItems.map(x => {
             const file = $('#insItemFoto_' + x.id).files[0];
-            return { item: x.id, nama: x.nama, nilai: $('#insNilai_' + x.id).value, ket: $('#insKet_' + x.id).value.trim(), file, perbaikan: $('#insPerbaikan_' + x.id).value };
+            return { item: x.id, nama: x.nama, nilai: $('#insNilai_' + x.id).value, ket: $('#insKet_' + x.id).value.trim(), file };
           });
           if (rows.some(x => !x.nilai)) return toast('Pilih hasil untuk setiap item check.', 'err');
           const missingPhoto = rows.find(row => row.nilai === 'rusak' && !row.file);
           if (missingPhoto) return toast(`Foto temuan untuk item "${missingPhoto.nama}" wajib diunggah saat kondisi Rusak.`, 'err');
-          const files = [$('#insFoto').files[0], ...rows.map(x => x.file)].filter(Boolean);
+          const files = rows.map(x => x.file).filter(Boolean);
           const fileError = files.map(photoFileError).find(Boolean);
           if (fileError) return toast(fileError, 'err');
           const lat = ST.insCoords ? coordValue(ST.insCoords.lat) : null, lng = ST.insCoords ? coordValue(ST.insCoords.lng) : null;
@@ -1582,15 +1737,13 @@
           const refillSize = `${a.ukuran} ${a.satuan || 'KG'}`;
           const refillPrice = refillRequired ? basePrice(refillType, refillSize) : null;
           if (refillRequired && refillPrice === null) return toast(`Harga dasar untuk ${refillType} ukuran ${refillSize} belum diatur. Atur harga dasar sebelum menyimpan inspeksi APAR expired.`, 'err');
-          let foto = '';
           try {
-            if ($('#insFoto').files[0]) foto = await readPhoto($('#insFoto').files[0]);
             for (const row of rows) row.foto = row.file ? await readPhoto(row.file) : '';
-          } catch (e) { return toast(e.message || 'Gagal memproses foto inspeksi.', 'err'); }
+          } catch (e) { return toast(e.message || 'Gagal memproses foto temuan.', 'err'); }
           const previous = { ...a }, insp = {
             id: uid(), aparId, date, exp, areaId, bagianPemilik, lokasi: a.lokasi || '', lat, lng,
-            petugas: USER.nama, petugasId: USER.nik, pakai: penggunaanStatus, kondisiPenggunaan: penggunaanStatus === 'sudah' ? penggunaanKondisi : '', foto,
-            items: rows.map(({ item, nama, nilai, ket, foto: itemFoto, perbaikan }) => ({ item, nama, nilai, ket, foto: itemFoto, perbaikan }))
+            petugas: USER.nama, petugasId: USER.nik, pakai: penggunaanStatus, kondisiPenggunaan: penggunaanStatus === 'sudah' ? penggunaanKondisi : '',
+            items: rows.map(({ item, nama, nilai, ket, foto: itemFoto }) => ({ item, nama, nilai, ket, foto: itemFoto }))
           };
           Object.assign(a, { exp, areaId, lat, lng, bagianPemilik });
           db.insp.unshift(insp);
@@ -1648,10 +1801,19 @@
 
         function aparDel(id) {
           if (!canManageApar()) return toast('Akses ditolak', 'err');
-          const a = apar(id), ni = db.insp.filter(x => x.aparId === id).length, np = db.pakai.filter(x => x.aparId === id).length;
+          const a = byId(db.apars, id);
+          if (!a) return toast('APAR tidak ditemukan.', 'err');
+          const ni = db.insp.filter(x => x.aparId === id).length, np = db.pakai.filter(x => x.aparId === id).length;
           confirmM(`Hapus APAR <b>${esc(a.kode)}</b> (${esc(lokasi(a))})?` + ((ni || np) ? `<br><br><span class="text-rose-600">Riwayat ikut terhapus: ${ni} inspeksi, ${np} penggunaan.</span> Jika hanya ingin menonaktifkan, gunakan Edit → Status.` : ''), () => {
+            const previousApars = db.apars, previousInspections = db.insp, previousUsage = db.pakai;
             db.apars = db.apars.filter(x => x.id !== id); db.insp = db.insp.filter(x => x.aparId !== id); db.pakai = db.pakai.filter(x => x.aparId !== id);
-            dbSave(); closeM(); render(); toast('APAR dihapus');
+            if (!dbSave()) {
+              db.apars = previousApars;
+              db.insp = previousInspections;
+              db.pakai = previousUsage;
+              return;
+            }
+            closeM(); render(); toast('APAR dihapus');
           });
         }
         function qr(id) {
@@ -1678,31 +1840,23 @@
         /* ---- MASTER: ITEM CHECK ---- */
         function pItem() {
           if (!canManageApar()) return toast('Akses ditolak', 'err');
-          view.innerHTML = head('Master Item Check', 'Kelola komponen inspeksi, harga sparepart, dan harga dasar APAR', `<button class="btn btn-p" onclick="APR.itemForm()"><i class="fa-solid fa-plus"></i> Add Item Check</button>`)
-            + card(tbl('item', [ncol, { h: 'Nama', c: x => `<b class="text-slate-700">${esc(x.nama)}</b>` }, { h: 'Harga Dasar Sparepart', cls: 'nw', c: x => x.hargaSparepart == null || x.hargaSparepart === '' ? '-' : rp(x.hargaSparepart) }, { h: 'Active', c: x => x.active ? '<span class="bdg g">Aktif</span>' : '<span class="bdg s">Nonaktif</span>' },
+          view.innerHTML = head('Master Item Check', 'Kelola komponen yang digunakan pada inspeksi APAR', `<button class="btn btn-p" onclick="APR.itemForm()"><i class="fa-solid fa-plus"></i> Add Item Check</button>`)
+            + card(tbl('item', [ncol, { h: 'Nama', c: x => `<b class="text-slate-700">${esc(x.nama)}</b>` }, { h: 'Active', c: x => x.active ? '<span class="bdg g">Aktif</span>' : '<span class="bdg s">Nonaktif</span>' },
               { h: 'Action', c: x => acts(ab('e', 'fa-pen', `APR.itemForm('${x.id}')`, 'Edit'), ab('d', 'fa-trash', `APR.itemDel('${x.id}')`, 'Hapus')) }], () => db.items))
-            + card(`<div class="flex flex-wrap items-center justify-between gap-3 mb-3"><div><h3 class="font-bold text-slate-800">Harga Dasar APAR</h3><p class="text-xs text-slate-500">Atur harga Refill dan Beli Baru secara terpisah untuk setiap jenis dan ukuran APAR.</p></div><button class="btn btn-g" onclick="APR.basePriceForm()"><i class="fa-solid fa-plus"></i> Tambah Harga APAR</button></div>${basePriceRows()}`);
         }
         function itemForm(id) {
           if (!canManageApar()) return toast('Akses ditolak', 'err');
           const x = id ? byId(db.items, id) : { active: true };
           formM(id ? 'Edit Item Check' : 'Add Item Check', [
             { k: 'nama', l: 'Nama Item', req: 1, full: 1, ph: 'mis. Tabung' },
-            { k: 'hargaSparepart', l: 'Harga Dasar Sparepart (Rp)', t: 'number', full: 1, ph: 'Opsional; kosongkan jika bukan sparepart' },
             { k: 'active', l: 'Status', t: 'check', full: 1 }
           ], x, v => {
             if (db.items.some(i => i.id !== id && i.nama.toLowerCase() === v.nama.toLowerCase())) return 'Nama item sudah ada.';
-            const price = v.hargaSparepart === '' ? null : Number(v.hargaSparepart);
-            if (price !== null && (!Number.isFinite(price) || price < 0)) return 'Harga sparepart harus berupa angka nol atau lebih.';
             const previous = id ? { ...x } : null;
             if (id) {
               Object.assign(x, { nama: v.nama, active: v.active });
-              if (price === null) delete x.hargaSparepart;
-              else x.hargaSparepart = price;
             } else {
-              const item = { id: uid(), nama: v.nama, active: v.active };
-              if (price !== null) item.hargaSparepart = price;
-              db.items.push(item);
+              db.items.push({ id: uid(), nama: v.nama, active: v.active });
             }
             if (!dbSave()) {
               if (id) Object.assign(x, previous);
@@ -1827,56 +1981,29 @@
         }
 
         /* ---- TINDAK LANJUT PIC APAR ---- */
-        const followupStatusLabels = { open: 'Open', diproses: 'Diproses', menunggu_verifikasi: 'Menunggu Verifikasi', selesai: 'Selesai' };
-        const aparFollowupBadge = status => status === 'selesai' ? 'g' : status === 'open' ? 'y' : 'b';
-        const canVerifyApar = () => isAdmin() || isPetugasApar();
+        const followupStatusLabels = { open: 'Open', diproses: 'Diproses', selesai: 'Selesai' };
         const aparFollowupState = item => ({
           status: item.followupStatus || 'open',
           notes: item.followupNotes || '',
           photos: Array.isArray(item.followupPhotos) ? item.followupPhotos : [],
-          reviewNotes: item.followupReviewNotes || '',
-          verifiedBy: item.followupVerifiedBy || '',
-          verifiedAt: item.followupVerifiedAt || '',
           history: Array.isArray(item.followupHistory) ? item.followupHistory : []
         });
         const followupDepartment = inspection => inspOwner(inspection).trim() || areaNm(inspAreaId(inspection)) || 'Belum ditentukan';
         const getAparFollowups = () => visibleInspections().flatMap(inspection => {
           const areaId = inspAreaId(inspection);
-          if (!canUpdateFinding(USER, { areaId }, AUTH_DB, 'apar')) return [];
+          if (!isAdmin() && !canUpdateFinding(USER, { areaId }, AUTH_DB, 'apar')) return [];
           const aparItem = byId(db.apars, inspection.aparId);
           return (inspection.items || []).filter(item => item.nilai !== 'baik').map(item => ({ inspection, item, areaId, apar: aparItem, department: followupDepartment(inspection) }));
         }).filter(row => row.apar).sort((left, right) => right.inspection.date.localeCompare(left.inspection.date));
 
-        const getPendingAparVerifications = () => visibleInspections().flatMap(inspection => {
-          const aparItem = byId(db.apars, inspection.aparId);
-          if (!aparItem) return [];
-          return (inspection.items || []).filter(item => item.nilai !== 'baik' && aparFollowupState(item).status === 'menunggu_verifikasi')
-            .map(item => ({ inspection, item, areaId: inspAreaId(inspection), apar: aparItem }));
-        }).sort((left, right) => right.inspection.date.localeCompare(left.inspection.date));
-
-        function pVerifikasiApar() {
-          if (!canVerifyApar()) return toast('Akses ditolak', 'err');
-          const rows = getPendingAparVerifications();
-          view.innerHTML = head('Verifikasi Temuan APAR', 'Tinjau perbaikan dan bukti dari PIC sebelum temuan ditutup')
-            + card(`<p class="mb-4 text-xs text-slate-500">Temuan hanya dapat diselesaikan setelah Petugas APAR memeriksa bukti tindak lanjut. Jika perbaikan belum sesuai, kembalikan ke PIC dengan catatan.</p>
-              ${rows.length ? `<div class="space-y-3">${rows.map(row => `<article class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-                <div class="flex flex-wrap items-start justify-between gap-3">
-                  <div><p class="text-xs text-slate-500">${fmtD(row.inspection.date)} · APAR <b>${esc(row.apar.kode)}</b></p>
-                    <h3 class="mt-1 font-bold text-slate-800">${esc(row.item.nama)}</h3>
-                    <p class="mt-1 text-sm text-slate-600">${esc(areaNm(row.areaId))} · Petugas inspeksi: ${esc(row.inspection.petugas || '-')}</p>
-                    <p class="mt-2 text-sm text-slate-700">${esc(row.item.followupNotes || 'PIC belum menambahkan catatan perbaikan.')}</p>
-                  </div><span class="bdg b">${followupStatusLabels.menunggu_verifikasi}</span>
-                </div>
-                <button type="button" class="btn btn-p btn-s mt-4" onclick="APR.viewAparFinding('${row.inspection.id}','${row.item.item}')"><i class="fa-solid fa-clipboard-check"></i> Periksa Bukti & Verifikasi</button>
-              </article>`).join('')}</div>` : '<p class="text-sm text-slate-500">Belum ada temuan yang menunggu verifikasi.</p>'}`);
-        }
-
         function pPicFollowup() {
-          if (!isPicApar()) return toast('Akses ditolak', 'err');
+          if (!isPicApar() && !isAdmin()) return toast('Akses ditolak', 'err');
           const rows = getAparFollowups();
           const departments = [...new Set(rows.map(row => row.department))].sort((left, right) => left.localeCompare(right));
           if (!departments.includes(ST.picFollowupDepartment)) ST.picFollowupDepartment = '';
-          const intro = '<p class="mb-4 text-xs text-slate-500">Pilih departemen atau area untuk melihat hasil inspeksi dan foto temuan. Catat perbaikan, unggah foto bukti, lalu kirim untuk diverifikasi Petugas APAR. Data dibatasi pada area yang ditugaskan kepada Anda.</p>';
+          const intro = isAdmin()
+            ? '<p class="mb-4 text-xs text-slate-500">Mode Admin SHE: pilih departemen atau area untuk melihat hasil inspeksi, foto temuan, foto tindak lanjut, dan riwayat follow up secara read-only.</p>'
+            : '<p class="mb-4 text-xs text-slate-500">Pilih departemen atau area untuk melihat hasil inspeksi, foto temuan, lalu tambahkan follow up. Data dibatasi pada area yang ditugaskan kepada Anda.</p>';
           if (!departments.length) {
             view.innerHTML = head('Temuan & Follow Up', 'Hasil inspeksi APAR pada area yang ditugaskan') + card(intro + '<p class="text-sm text-slate-500">Belum ada temuan inspeksi untuk area yang ditugaskan.</p>');
             return;
@@ -1887,11 +2014,10 @@
                 const departmentRows = rows.filter(row => row.department === department);
                 const openCount = departmentRows.filter(row => aparFollowupState(row.item).status === 'open').length;
                 const inProgressCount = departmentRows.filter(row => aparFollowupState(row.item).status === 'diproses').length;
-                const reviewCount = departmentRows.filter(row => aparFollowupState(row.item).status === 'menunggu_verifikasi').length;
                 const doneCount = departmentRows.filter(row => aparFollowupState(row.item).status === 'selesai').length;
                 return `<button type="button" class="rounded-xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-blue-300 hover:bg-blue-50/40" onclick="APR.openAparFollowupDepartment(${index})">
                   <span class="flex items-start justify-between gap-3"><b class="text-base text-slate-800">${esc(department)}</b><span class="bdg y">${departmentRows.length} temuan</span></span>
-                  <span class="mt-3 flex flex-wrap gap-2 text-xs"><span class="bdg y">Open ${openCount}</span><span class="bdg b">Diproses ${inProgressCount}</span><span class="bdg b">Menunggu Verifikasi ${reviewCount}</span><span class="bdg g">Selesai ${doneCount}</span></span>
+                  <span class="mt-3 flex flex-wrap gap-2 text-xs"><span class="bdg y">Open ${openCount}</span><span class="bdg b">Diproses ${inProgressCount}</span><span class="bdg g">Selesai ${doneCount}</span></span>
                   <span class="mt-3 block text-xs font-semibold text-blue-700">Lihat hasil departemen →</span>
                 </button>`;
               }).join('')}</div>`);
@@ -1910,7 +2036,7 @@
                     <p class="mt-1 text-sm text-slate-600">Hasil: <span class="bdg r">${esc(row.item.nilai)}</span> ${esc(row.item.ket || '')}</p>
                     <p class="mt-2 text-xs text-slate-500">${esc(areaNm(row.areaId))}${row.apar.lokasi ? ` · ${esc(row.apar.lokasi)}` : ''} · Petugas: ${esc(row.inspection.petugas || '-')}</p>
                   </div>
-                  <span class="bdg ${aparFollowupBadge(state.status)}">${status}</span>
+                  <span class="bdg ${state.status === 'selesai' ? 'g' : state.status === 'diproses' ? 'b' : 'y'}">${status}</span>
                 </div>
                 <button type="button" class="btn btn-p btn-s mt-4" onclick="APR.viewAparFinding('${row.inspection.id}','${row.item.item}')"><i class="fa-solid fa-eye"></i> Lihat Hasil & Foto</button>
               </article>`;
@@ -1929,20 +2055,16 @@
         }
 
         let currentAparFollowup = null, draftAparFollowupPhotos = [];
-        function findVisibleAparFinding(inspectionId, itemId) {
+        function findAparFollowup(inspectionId, itemId) {
           const inspection = db.insp.find(row => row.id === inspectionId),
                 item = inspection && (inspection.items || []).find(row => row.item === itemId),
                 areaId = inspection && inspAreaId(inspection);
-          if (!inspection || !item || item.nilai === 'baik' || !areaId || !visibleInspections().some(row => row.id === inspectionId)) return null;
+          if (!inspection || !item || item.nilai === 'baik' || !areaId) return null;
+          if (!isAdmin() && !canUpdateFinding(USER, { areaId }, AUTH_DB, 'apar')) return null;
           return { inspection, item, areaId };
         }
-        function findAparFollowup(inspectionId, itemId) {
-          const record = findVisibleAparFinding(inspectionId, itemId);
-          if (!record || !canUpdateFinding(USER, { areaId: record.areaId }, AUTH_DB, 'apar')) return null;
-          return record;
-        }
         function viewAparFinding(inspectionId, itemId) {
-          const record = findVisibleAparFinding(inspectionId, itemId);
+          const record = findAparFollowup(inspectionId, itemId);
           if (!record) return toast('Temuan tidak ditemukan atau akses ditolak.', 'err');
           const aparItem = apar(record.inspection.aparId);
           if (!aparItem) return toast('Data APAR untuk temuan ini tidak ditemukan.', 'err');
@@ -1956,25 +2078,24 @@
           openM(mHead('Hasil Inspeksi APAR', esc(subtitle))
             + `<div class="p-5 overflow-y-auto space-y-4">
               <p class="text-xs text-slate-500">${fmtD(record.inspection.date)} · Petugas inspeksi: ${esc(record.inspection.petugas || '-')}</p>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">${evidence('Foto inspeksi', record.inspection.foto)}${evidence(`Foto temuan: ${record.item.nama}`, record.item.foto)}</div>
+              <div class="grid grid-cols-1">${evidence(`Foto temuan: ${record.item.nama}`, record.item.foto)}</div>
               <div><h4 class="mb-2 text-sm font-bold text-slate-800">Hasil pemeriksaan departemen</h4><div class="overflow-x-auto"><table class="tb"><thead><tr><th>Komponen</th><th>Hasil</th><th>Keterangan</th><th>Perbaikan</th></tr></thead><tbody>${checkRows}</tbody></table></div></div>
-              <div class="rounded-lg border border-slate-200 bg-slate-50 p-3"><div class="flex flex-wrap items-center justify-between gap-2"><b class="text-sm text-slate-800">Follow Up PIC</b><span class="bdg ${aparFollowupBadge(state.status)}">${status}</span></div><p class="mt-2 whitespace-pre-wrap text-sm text-slate-600">${esc(state.notes || 'Belum ada catatan follow up.')}</p>${state.reviewNotes ? `<p class="mt-2 rounded-md border border-amber-200 bg-amber-50 p-2 text-sm text-amber-800"><b>Catatan verifikasi:</b> ${esc(state.reviewNotes)}</p>` : ''}${state.verifiedBy ? `<p class="mt-2 text-xs text-emerald-700">Diverifikasi oleh ${esc(state.verifiedBy)}${state.verifiedAt ? ` · ${new Date(state.verifiedAt).toLocaleString('id-ID')}` : ''}</p>` : ''}</div>
-              ${state.photos.length ? `<div><h4 class="mb-2 text-sm font-bold text-slate-800">Bukti Perbaikan PIC</h4><div class="grid grid-cols-1 sm:grid-cols-2 gap-3">${state.photos.map((src, index) => evidence(`Foto tindak lanjut ${index + 1}`, src)).join('')}</div></div>` : ''}
-              <div class="flex flex-wrap justify-end gap-2">${state.history.length ? `<button class="btn btn-g" onclick="APR.viewAparFollowupHistory('${record.inspection.id}','${record.item.item}')">Riwayat</button>` : ''}${['open', 'diproses'].includes(state.status) && isPicApar() ? `<button class="btn btn-p" onclick="APR.editAparFollowup('${record.inspection.id}','${record.item.item}')"><i class="fa-solid fa-plus"></i> Tambah Follow Up</button>` : ''}${canVerifyApar() && state.status === 'menunggu_verifikasi' ? `<button class="btn btn-g" onclick="APR.reviewAparFollowup('${record.inspection.id}','${record.item.item}',false)">Minta Perbaikan Ulang</button><button class="btn btn-p" onclick="APR.reviewAparFollowup('${record.inspection.id}','${record.item.item}',true)"><i class="fa-solid fa-check"></i> Setujui & Selesaikan</button>` : ''}</div>
+              <div class="rounded-lg border border-slate-200 bg-slate-50 p-3"><div class="flex flex-wrap items-center justify-between gap-2"><b class="text-sm text-slate-800">Follow Up</b><span class="bdg ${state.status === 'selesai' ? 'g' : state.status === 'diproses' ? 'b' : 'y'}">${status}</span></div><p class="mt-2 whitespace-pre-wrap text-sm text-slate-600">${esc(state.notes || 'Belum ada catatan follow up.')}</p><div class="mt-3"><p class="mb-1 text-xs font-semibold text-slate-600">Foto bukti tindak lanjut</p><div class="flex flex-wrap gap-2">${state.photos.length ? state.photos.map(src => `<img src="${esc(src)}" alt="Foto bukti tindak lanjut" class="h-20 w-20 rounded-lg border border-slate-200 bg-white object-cover">`).join('') : '<span class="text-xs text-slate-400">Belum ada foto bukti.</span>'}</div></div></div>
+              <div class="flex flex-wrap justify-end gap-2">${state.history.length ? `<button class="btn btn-g" onclick="APR.viewAparFollowupHistory('${record.inspection.id}','${record.item.item}')">Riwayat</button>` : ''}${!isAdmin() && ['open', 'diproses'].includes(state.status) ? `<button class="btn btn-p" onclick="APR.editAparFollowup('${record.inspection.id}','${record.item.item}')"><i class="fa-solid fa-plus"></i> Tambah Follow Up</button>` : ''}</div>
             </div>`, 'max-w-4xl');
         }
         function editAparFollowup(inspectionId, itemId) {
           const record = findAparFollowup(inspectionId, itemId);
-          if (!record || !['open', 'diproses'].includes(aparFollowupState(record.item).status)) return toast('Akses ditolak atau temuan tidak dapat diperbarui.', 'err');
+          if (!record || !isPicApar() || !canUpdateFinding(USER, { areaId: record.areaId }, AUTH_DB, 'apar') || !['open', 'diproses'].includes(aparFollowupState(record.item).status)) return toast('Akses ditolak atau temuan tidak dapat diperbarui.', 'err');
           currentAparFollowup = record;
           draftAparFollowupPhotos = aparFollowupState(record.item).photos.slice();
-          const state = aparFollowupState(record.item), next = state.status === 'open' ? 'diproses' : 'menunggu_verifikasi';
+          const state = aparFollowupState(record.item), next = state.status === 'open' ? 'diproses' : 'selesai';
           openM(mHead(state.notes ? 'Perbarui Follow Up' : 'Tambah Follow Up', `${esc(followupDepartment(record.inspection))} · ${esc(record.item.nama)}`)
             + `<div class="p-5 overflow-y-auto space-y-3">
               <div><label class="lbl" for="aparFollowupNotes">Catatan perbaikan</label><textarea id="aparFollowupNotes" rows="3" class="inp" maxlength="1000">${esc(state.notes)}</textarea></div>
               <div><label class="lbl" for="aparFollowupStatus">Status</label><select id="aparFollowupStatus" class="inp"><option value="${state.status}">${followupStatusLabels[state.status]}</option><option value="${next}">${followupStatusLabels[next]}</option></select></div>
-              <div><label class="lbl" for="aparFollowupFiles">Foto bukti perbaikan (wajib sebelum dikirim untuk verifikasi)</label><input id="aparFollowupFiles" type="file" accept="image/*" multiple class="inp" onchange="APR.aparFollowupFiles(this)"><div id="aparFollowupPhotoPreview" class="mt-2 flex flex-wrap gap-2"></div></div>
-              <div class="flex justify-end gap-2"><button class="btn btn-g" onclick="APR.close()">Batal</button><button class="btn btn-p" onclick="APR.saveAparFollowup()">${next === 'menunggu_verifikasi' ? 'Kirim untuk Verifikasi' : 'Simpan Follow Up'}</button></div>
+              <div><label class="lbl" for="aparFollowupFiles">Foto bukti tindak lanjut (wajib saat Selesai)</label><input id="aparFollowupFiles" type="file" accept="image/*" multiple class="inp" onchange="APR.aparFollowupFiles(this)"><div id="aparFollowupPhotoPreview" class="mt-2 flex flex-wrap gap-2"></div></div>
+              <div class="flex justify-end gap-2"><button class="btn btn-g" onclick="APR.close()">Batal</button><button class="btn btn-p" onclick="APR.saveAparFollowup()">Simpan Follow Up</button></div>
             </div>`, 'max-w-xl');
           renderAparFollowupPhotos();
         }
@@ -1983,7 +2104,8 @@
           if (host) host.innerHTML = draftAparFollowupPhotos.map((src, index) => `<div class="relative">${photo(src, 'h-20')}<button class="absolute -right-1 -top-1 rounded-full bg-rose-600 px-2 text-white" onclick="APR.removeAparFollowupPhoto(${index})" aria-label="Hapus foto">×</button></div>`).join('');
         }
         async function aparFollowupFiles(input) {
-          if (!currentAparFollowup || !findAparFollowup(currentAparFollowup.inspection.id, currentAparFollowup.item.item)) return toast('Akses ditolak', 'err');
+          const record = currentAparFollowup && findAparFollowup(currentAparFollowup.inspection.id, currentAparFollowup.item.item);
+          if (!record || !isPicApar() || !canUpdateFinding(USER, { areaId: record.areaId }, AUTH_DB, 'apar')) return toast('Akses ditolak', 'err');
           const files = Array.from(input.files || []);
           input.value = '';
           const error = files.map(photoFileError).find(Boolean);
@@ -1996,28 +2118,28 @@
           }
         }
         function removeAparFollowupPhoto(index) {
-          if (!currentAparFollowup || !findAparFollowup(currentAparFollowup.inspection.id, currentAparFollowup.item.item)) return toast('Akses ditolak', 'err');
+          const record = currentAparFollowup && findAparFollowup(currentAparFollowup.inspection.id, currentAparFollowup.item.item);
+          if (!record || !isPicApar() || !canUpdateFinding(USER, { areaId: record.areaId }, AUTH_DB, 'apar')) return toast('Akses ditolak', 'err');
           draftAparFollowupPhotos.splice(index, 1);
           renderAparFollowupPhotos();
         }
         function saveAparFollowup() {
           if (!currentAparFollowup) return toast('Temuan tidak tersedia.', 'err');
           const record = findAparFollowup(currentAparFollowup.inspection.id, currentAparFollowup.item.item);
-          if (!record || record.item !== currentAparFollowup.item) return toast('Akses ditolak', 'err');
+          if (!record || record.item !== currentAparFollowup.item || !isPicApar() || !canUpdateFinding(USER, { areaId: record.areaId }, AUTH_DB, 'apar')) return toast('Akses ditolak', 'err');
           const state = aparFollowupState(record.item), notes = $('#aparFollowupNotes').value.trim(), status = $('#aparFollowupStatus').value,
-                next = state.status === 'open' ? 'diproses' : 'menunggu_verifikasi';
+                next = state.status === 'open' ? 'diproses' : 'selesai';
           if (status !== state.status && status !== next) return toast('Status tindak lanjut hanya dapat bergerak ke tahap berikutnya.', 'err');
-          if (status === 'menunggu_verifikasi' && !draftAparFollowupPhotos.length) return toast('Foto bukti perbaikan wajib diunggah sebelum meminta verifikasi.', 'err');
+          if (status === 'selesai' && !draftAparFollowupPhotos.length) return toast('Foto bukti wajib diunggah sebelum status Selesai.', 'err');
           const change = [];
           if (notes !== state.notes) change.push('Catatan perbaikan diperbarui.');
           if (JSON.stringify(draftAparFollowupPhotos) !== JSON.stringify(state.photos)) change.push('Foto bukti diperbarui.');
           if (status !== state.status) change.push(`Status: ${followupStatusLabels[state.status]} → ${followupStatusLabels[status]}.`);
           if (!change.length) return toast('Tidak ada perubahan untuk disimpan.', 'err');
-          const previous = { followupStatus: record.item.followupStatus, followupNotes: record.item.followupNotes, followupPhotos: record.item.followupPhotos, followupReviewNotes: record.item.followupReviewNotes, followupHistory: record.item.followupHistory };
+          const previous = { followupStatus: record.item.followupStatus, followupNotes: record.item.followupNotes, followupPhotos: record.item.followupPhotos, followupHistory: record.item.followupHistory };
           record.item.followupStatus = status;
           record.item.followupNotes = notes;
           record.item.followupPhotos = draftAparFollowupPhotos.slice();
-          if (status === 'menunggu_verifikasi') record.item.followupReviewNotes = '';
           record.item.followupHistory = [...state.history, { by: USER.nama, at: new Date().toISOString(), change: change.join(' ') }];
           if (!dbSave()) {
             Object.assign(record.item, previous);
@@ -2030,57 +2152,8 @@
           toast('Tindak lanjut APAR disimpan.');
         }
 
-        function reviewAparFollowup(inspectionId, itemId, approved) {
-          if (!canVerifyApar()) return toast('Akses ditolak', 'err');
-          if (typeof approved !== 'boolean') return toast('Pilihan verifikasi tidak valid.', 'err');
-          const record = findVisibleAparFinding(inspectionId, itemId);
-          if (!record || aparFollowupState(record.item).status !== 'menunggu_verifikasi') return toast('Temuan tidak menunggu verifikasi atau akses ditolak.', 'err');
-          if (approved) {
-            openM(mHead('Verifikasi Perbaikan', `${esc(areaNm(record.areaId))} · ${esc(record.item.nama)}`)
-              + `<div class="p-5 space-y-3"><p class="text-sm text-slate-600">Setujui bukti perbaikan dari PIC dan tandai temuan ini selesai?</p>
-                <div class="flex justify-end gap-2"><button class="btn btn-g" onclick="APR.close()">Batal</button><button class="btn btn-p" onclick="APR.saveAparVerification('${inspectionId}','${itemId}',true)">Setujui & Selesaikan</button></div></div>`, 'max-w-xl');
-            return;
-          }
-          openM(mHead('Minta Perbaikan Ulang', `${esc(areaNm(record.areaId))} · ${esc(record.item.nama)}`)
-            + `<div class="p-5 space-y-3"><div><label class="lbl" for="aparVerificationNote">Catatan untuk PIC (wajib)</label><textarea id="aparVerificationNote" rows="3" maxlength="1000" class="inp" placeholder="Jelaskan bagian yang perlu diperbaiki ulang"></textarea></div>
-              <div class="flex justify-end gap-2"><button class="btn btn-g" onclick="APR.close()">Batal</button><button class="btn btn-p" onclick="APR.saveAparVerification('${inspectionId}','${itemId}',false)">Kirim ke PIC</button></div></div>`, 'max-w-xl');
-        }
-
-        function saveAparVerification(inspectionId, itemId, approved) {
-          if (!canVerifyApar()) return toast('Akses ditolak', 'err');
-          if (typeof approved !== 'boolean') return toast('Pilihan verifikasi tidak valid.', 'err');
-          const record = findVisibleAparFinding(inspectionId, itemId);
-          if (!record || aparFollowupState(record.item).status !== 'menunggu_verifikasi') return toast('Temuan tidak menunggu verifikasi atau akses ditolak.', 'err');
-          const reviewNotes = approved ? '' : String(($('#aparVerificationNote') || {}).value || '').trim();
-          if (!approved && !reviewNotes) return toast('Catatan permintaan perbaikan wajib diisi.', 'err');
-          const state = aparFollowupState(record.item), at = new Date().toISOString(),
-                previous = {
-                  followupStatus: record.item.followupStatus,
-                  followupReviewNotes: record.item.followupReviewNotes,
-                  followupVerifiedBy: record.item.followupVerifiedBy,
-                  followupVerifiedAt: record.item.followupVerifiedAt,
-                  followupHistory: record.item.followupHistory
-                };
-          record.item.followupStatus = approved ? 'selesai' : 'diproses';
-          record.item.followupReviewNotes = reviewNotes;
-          record.item.followupVerifiedBy = approved ? USER.nama : '';
-          record.item.followupVerifiedAt = approved ? at : '';
-          record.item.followupHistory = [...state.history, {
-            by: USER.nama,
-            at,
-            change: approved ? 'Perbaikan disetujui Petugas APAR. Status: Menunggu Verifikasi → Selesai.' : `Perbaikan perlu diulang. Status: Menunggu Verifikasi → Diproses. Catatan: ${reviewNotes}`
-          }];
-          if (!dbSave()) {
-            Object.assign(record.item, previous);
-            return;
-          }
-          closeM();
-          pVerifikasiApar();
-          toast(approved ? 'Perbaikan disetujui dan temuan selesai.' : 'Temuan dikembalikan ke PIC.');
-        }
-
         function viewAparFollowupHistory(inspectionId, itemId) {
-          const record = findVisibleAparFinding(inspectionId, itemId);
+          const record = findAparFollowup(inspectionId, itemId);
           if (!record) return toast('Akses ditolak', 'err');
           const history = aparFollowupState(record.item).history;
           openM(mHead('Riwayat Tindak Lanjut', `${esc(areaNm(record.areaId))} · ${esc(record.item.nama)}`)
@@ -2246,24 +2319,27 @@
           return need ? need[1] : '-';
         };
         const basePrice = (type, size, activity) => {
-          const record = (db.hargaDasar || []).find(item => item.jenisApar === type && item.ukuran === size);
-          const value = record && (activity === 'beli_baru' ? record.hargaBeliBaru : record.harga);
+          const record = (db.assetCatalog || []).find(item => item.kategori === 'apar' && item.jenisApar === type && item.ukuran === size);
+          const value = record && (activity === 'beli_baru' ? record.hargaBeliBaru : record.hargaRefill);
           const price = value == null || value === '' ? NaN : Number(value);
           return Number.isFinite(price) && price >= 0 ? price : null;
         };
         const sparepartPrice = type => {
-          const record = db.items.find(item => item.nama === type);
-          const price = record && record.hargaSparepart != null && record.hargaSparepart !== '' ? Number(record.hargaSparepart) : NaN;
+          const record = (db.assetCatalog || []).find(item => item.kategori === 'sparepart' && item.nama === type);
+          const price = record && record.harga != null && record.harga !== '' ? Number(record.harga) : NaN;
           return Number.isFinite(price) && price >= 0 ? price : null;
         };
         const sparepartOptions = selected => {
-          const names = db.items.filter(item => item.active && sparepartPrice(item.nama) !== null).map(item => item.nama);
-          if (selected && db.items.some(item => item.nama === selected) && !names.includes(selected)) names.push(selected);
+          const parts = (db.assetCatalog || []).filter(item => item.kategori === 'sparepart');
+          const names = parts.filter(item => item.active !== false && sparepartPrice(item.nama) !== null).map(item => item.nama);
+          if (selected && !names.includes(selected)) names.push(selected);
           return [...new Set(names)].sort();
         };
-        const finBasePrice = row => finNeedValue(row) === 'ganti_spare_part'
-          ? sparepartPrice(row.sparepart)
-          : basePrice(row.jenisApar, row.ukuran, finNeedValue(row));
+        const finBasePrice = row => row.hargaDasar !== undefined && row.hargaDasar !== null && Number.isFinite(Number(row.hargaDasar)) && Number(row.hargaDasar) >= 0
+          ? Number(row.hargaDasar)
+          : finNeedValue(row) === 'ganti_spare_part'
+            ? sparepartPrice(row.sparepart)
+            : basePrice(row.jenisApar, row.ukuran, finNeedValue(row));
         const getFin = () => {
           const f = fl('fin');
           return db.fin.filter(record => (!f.from || record.tgl >= f.from) && (!f.to || record.tgl <= f.to)
@@ -2271,13 +2347,19 @@
             .sort((left, right) => right.tgl.localeCompare(left.tgl));
         };
         const sumFin = records => `Total transaksi (sesuai filter): <b class="text-slate-800 text-base ml-1">${rp(sum(records.map(record => record.biaya)))}</b> <span class="text-slate-400">· ${records.length} transaksi</span>`;
-        const basePriceRows = () => db.hargaDasar.length
-          ? `<div class="overflow-x-auto"><table class="tb"><thead><tr><th>Jenis APAR</th><th>Ukuran (kg)</th><th class="text-right">Harga Refill</th><th class="text-right">Harga Beli Baru</th><th>Aksi</th></tr></thead><tbody>${db.hargaDasar.map(price => `<tr><td class="font-semibold">${esc(price.jenisApar)}</td><td>${esc(price.ukuran)}</td><td class="text-right font-bold">${price.harga == null ? '-' : rp(price.harga)}</td><td class="text-right font-bold">${price.hargaBeliBaru == null ? '-' : rp(price.hargaBeliBaru)}</td><td>${acts(ab('e', 'fa-pen', `APR.basePriceForm('${price.id}')`, 'Edit'), ab('d', 'fa-trash', `APR.basePriceDel('${price.id}')`, 'Hapus'))}</td></tr>`).join('')}</tbody></table></div>`
+        const basePriceRows = () => (db.assetCatalog || []).filter(item => item.kategori === 'apar').length
+          ? `<div class="overflow-x-auto"><table class="tb"><thead><tr><th>Jenis APAR</th><th>Ukuran</th><th class="text-right">Harga Refill</th><th class="text-right">Harga Beli Baru</th><th>Aksi</th></tr></thead><tbody>${db.assetCatalog.filter(item => item.kategori === 'apar').map(price => `<tr><td class="font-semibold">${esc(price.jenisApar)}</td><td>${esc(price.ukuran)}</td><td class="text-right font-bold">${price.hargaRefill == null ? '-' : rp(price.hargaRefill)}</td><td class="text-right font-bold">${price.hargaBeliBaru == null ? '-' : rp(price.hargaBeliBaru)}</td><td>${acts(ab('e', 'fa-pen', `APR.basePriceForm('${price.id}')`, 'Edit'), ab('d', 'fa-trash', `APR.basePriceDel('${price.id}')`, 'Hapus'))}</td></tr>`).join('')}</tbody></table></div>`
           : '<p class="text-sm text-slate-500">Belum ada harga dasar. Atur harga Refill dan/atau Beli Baru berdasarkan jenis serta ukuran APAR.</p>';
+        const assetSparepartRows = () => {
+          const parts = (db.assetCatalog || []).filter(item => item.kategori === 'sparepart');
+          return parts.length
+            ? `<div class="overflow-x-auto"><table class="tb"><thead><tr><th>Nama Sparepart</th><th class="text-right">Harga Satuan</th><th>Status</th><th>Aksi</th></tr></thead><tbody>${parts.map(item => `<tr><td class="font-semibold">${esc(item.nama)}</td><td class="text-right font-bold">${item.harga == null ? '-' : rp(item.harga)}</td><td><span class="bdg ${item.active === false ? 's' : 'g'}">${item.active === false ? 'Nonaktif' : 'Aktif'}</span></td><td>${acts(ab('e', 'fa-pen', `APR.assetSparepartForm('${item.id}')`, 'Edit'), ab('d', 'fa-trash', `APR.assetSparepartDel('${item.id}')`, 'Hapus'))}</td></tr>`).join('')}</tbody></table></div>`
+            : '<p class="text-sm text-slate-500">Belum ada sparepart pada master Asset.</p>';
+        };
         function pFin() {
           if (!canManageApar()) return toast('Akses ditolak', 'err');
           const types = finTypeOptions();
-          view.innerHTML = head('Keuangan APAR', 'Catat dan pantau transaksi APAR', `<button class="btn btn-t" onclick="APR.finExportForm()"><i class="fa-solid fa-file-excel"></i> Export Excel</button><button class="btn btn-p" onclick="APR.finForm()"><i class="fa-solid fa-plus"></i> Transaksi</button>`)
+          view.innerHTML = head('Keuangan APAR', 'Harga otomatis diambil dari master Asset dan disimpan sebagai harga transaksi', `<button class="btn btn-t" onclick="APR.finExportForm()"><i class="fa-solid fa-file-excel"></i> Export Excel</button><button class="btn btn-p" onclick="APR.finForm()"><i class="fa-solid fa-plus"></i> Transaksi</button>`)
             + card(filt(fdate('fin', 'from', 'Tanggal Mulai') + fdate('fin', 'to', 'Tanggal Selesai') + fsel('fin', 'need', 'Kegiatan', opts(FIN_NEEDS, fl('fin').need, 'Semua kegiatan')) + fsel('fin', 'type', 'Jenis APAR', opts(types.map(type => [type, type]), fl('fin').type, 'Semua jenis')))
               + `<div id="sum_fin" class="mb-4 text-sm text-slate-600 bg-sky-50 border border-sky-200 rounded-lg px-4 py-3">${sumFin(getFin())}</div>`
               + tbl('fin', [ncol, { h: 'Tanggal Transaksi', cls: 'nw', c: record => fmtD(record.tgl) },
@@ -2289,6 +2371,7 @@
                 { h: 'Aksi', c: record => acts(ab('e', 'fa-pen', `APR.finForm('${record.id}')`, 'Edit'), ab('d', 'fa-trash', `APR.finDel('${record.id}')`, 'Hapus')) }], getFin, sumFin));
         }
         function finExportForm() {
+          if (!mayExportReports()) return toast('Akses ditolak', 'err');
           if (!canManageApar()) return toast('Akses ditolak', 'err');
           const years = new Set([NOW.getFullYear()]);
           db.fin.forEach(record => {
@@ -2304,6 +2387,7 @@
             <div class="flex justify-end gap-2 mt-5"><button class="btn btn-g" onclick="APR.close()">Batal</button><button class="btn btn-p" onclick="APR.finExport()"><i class="fa-solid fa-file-excel"></i> Export</button></div></div>`);
         }
         function finExport() {
+          if (!mayExportReports()) return toast('Akses ditolak', 'err');
           if (!canManageApar()) return toast('Akses ditolak', 'err');
           const month = $('#finExportMonth').value, year = $('#finExportYear').value;
           if (!/^(0[1-9]|1[0-2])$/.test(month) || !/^\d{4}$/.test(year)) return toast('Pilih bulan dan tahun yang valid.', 'err');
@@ -2322,30 +2406,30 @@
         }
         function basePriceForm(id) {
           if (!canManageApar()) return toast('Akses ditolak', 'err');
-          const record = id ? db.hargaDasar.find(item => item.id === id) : { jenisApar: '', ukuran: '', harga: '', hargaBeliBaru: '' };
+          const record = id ? db.assetCatalog.find(item => item.id === id && item.kategori === 'apar') : { jenisApar: '', ukuran: '', hargaRefill: '', hargaBeliBaru: '' };
           if (!record) return toast('Harga dasar tidak ditemukan.', 'err');
           const types = finTypeOptions(), values = { ...record };
-          formM(id ? 'Edit Harga Dasar' : 'Tambah Harga Dasar', [
+          formM(id ? 'Edit Harga Aset APAR' : 'Tambah Harga Aset APAR', [
             { k: 'jenisApar', l: 'Jenis APAR', t: 'select', o: types.map(type => [type, type]), ph: '— pilih jenis APAR —', req: 1 },
             { k: 'ukuran', l: 'Ukuran (kg)', t: 'select', o: [], ph: '— pilih ukuran —', req: 1 },
-            { k: 'harga', l: 'Harga Refill (Rp)', t: 'number', full: 1, ph: 'Opsional' },
+            { k: 'hargaRefill', l: 'Harga Refill (Rp)', t: 'number', full: 1, ph: 'Opsional' },
             { k: 'hargaBeliBaru', l: 'Harga Beli Baru (Rp)', t: 'number', full: 1, ph: 'Opsional' }
           ], values, fields => {
             if (!types.includes(fields.jenisApar) || !finSizeOptions(fields.jenisApar).includes(fields.ukuran)) return 'Pilih jenis APAR dan ukuran yang valid.';
-            const price = fields.harga === '' ? null : Number(fields.harga);
+            const price = fields.hargaRefill === '' ? null : Number(fields.hargaRefill);
             const newPrice = fields.hargaBeliBaru === '' ? null : Number(fields.hargaBeliBaru);
             if (price === null && newPrice === null) return 'Isi minimal salah satu harga: Refill atau Beli Baru.';
             if ((price !== null && (!Number.isFinite(price) || price < 0)) || (newPrice !== null && (!Number.isFinite(newPrice) || newPrice < 0))) return 'Harga harus berupa angka nol atau lebih.';
-            if (db.hargaDasar.some(item => item.id !== id && item.jenisApar === fields.jenisApar && item.ukuran === fields.ukuran)) return 'Harga dasar untuk jenis dan ukuran ini sudah tersedia.';
+            if (db.assetCatalog.some(item => item.id !== id && item.kategori === 'apar' && item.jenisApar === fields.jenisApar && item.ukuran === fields.ukuran)) return 'Harga untuk jenis dan ukuran aset ini sudah tersedia.';
             const previous = id ? { ...record } : null;
-            if (id) Object.assign(record, { jenisApar: fields.jenisApar, ukuran: fields.ukuran, harga: price, hargaBeliBaru: newPrice });
-            else db.hargaDasar.push({ id: uid(), jenisApar: fields.jenisApar, ukuran: fields.ukuran, harga: price, hargaBeliBaru: newPrice });
+            if (id) Object.assign(record, { jenisApar: fields.jenisApar, ukuran: fields.ukuran, hargaRefill: price, hargaBeliBaru: newPrice });
+            else db.assetCatalog.push({ id: uid(), kategori: 'apar', jenisApar: fields.jenisApar, ukuran: fields.ukuran, hargaRefill: price, hargaBeliBaru: newPrice });
             if (!dbSave()) {
               if (id) Object.assign(record, previous);
-              else db.hargaDasar.pop();
+              else db.assetCatalog.pop();
               return 'Harga dasar gagal disimpan. Periksa kapasitas penyimpanan browser.';
             }
-            render(); toast('Harga dasar disimpan.');
+            render(); toast('Harga aset APAR disimpan.');
           });
           $('#ff_jenisApar').addEventListener('change', () => basePriceTypeSelect());
           basePriceTypeSelect(values.ukuran);
@@ -2358,12 +2442,46 @@
         }
         function basePriceDel(id) {
           if (!canManageApar()) return toast('Akses ditolak', 'err');
-          const index = db.hargaDasar.findIndex(item => item.id === id);
+          const index = db.assetCatalog.findIndex(item => item.id === id && item.kategori === 'apar');
           if (index < 0) return toast('Harga dasar tidak ditemukan.', 'err');
-          confirmM('Hapus harga dasar ini? Transaksi yang sudah tersimpan tidak berubah.', () => {
-            const [removed] = db.hargaDasar.splice(index, 1);
-            if (!dbSave()) { db.hargaDasar.splice(index, 0, removed); return; }
-            closeM(); render(); toast('Harga dasar dihapus.');
+          confirmM('Hapus harga aset ini? Transaksi yang sudah tersimpan tidak berubah.', () => {
+            const [removed] = db.assetCatalog.splice(index, 1);
+            if (!dbSave()) { db.assetCatalog.splice(index, 0, removed); return; }
+            closeM(); render(); toast('Harga aset APAR dihapus.');
+          });
+        }
+        function assetSparepartForm(id) {
+          if (!canManageApar()) return toast('Akses ditolak', 'err');
+          const record = id ? db.assetCatalog.find(item => item.id === id && item.kategori === 'sparepart') : { nama: '', harga: '', active: true };
+          if (!record) return toast('Sparepart tidak ditemukan.', 'err');
+          formM(id ? 'Edit Sparepart Asset' : 'Tambah Sparepart Asset', [
+            { k: 'nama', l: 'Nama Sparepart', req: 1, full: 1, ph: 'mis. Selang APAR' },
+            { k: 'harga', l: 'Harga Satuan (Rp)', t: 'number', full: 1, req: 1, ph: 'Harga yang digunakan pada transaksi' },
+            { k: 'active', l: 'Status', t: 'check', full: 1 }
+          ], record, fields => {
+            const price = Number(fields.harga);
+            if (!Number.isFinite(price) || price < 0) return 'Harga sparepart harus berupa angka nol atau lebih.';
+            if (db.assetCatalog.some(item => item.id !== id && item.kategori === 'sparepart' && item.nama.toLowerCase() === fields.nama.toLowerCase())) return 'Nama sparepart sudah tersedia.';
+            const previous = id ? { ...record } : null;
+            if (id) Object.assign(record, { nama: fields.nama, harga: price, active: fields.active });
+            else db.assetCatalog.push({ id: uid(), kategori: 'sparepart', nama: fields.nama, harga: price, active: fields.active });
+            if (!dbSave()) {
+              if (id) Object.assign(record, previous);
+              else db.assetCatalog.pop();
+              return 'Sparepart gagal disimpan. Periksa kapasitas penyimpanan browser.';
+            }
+            render(); toast('Sparepart Asset disimpan.');
+          });
+        }
+        function assetSparepartDel(id) {
+          if (!canManageApar()) return toast('Akses ditolak', 'err');
+          const index = db.assetCatalog.findIndex(item => item.id === id && item.kategori === 'sparepart');
+          if (index < 0) return toast('Sparepart tidak ditemukan.', 'err');
+          const sparepart = db.assetCatalog[index];
+          confirmM(`Hapus sparepart <b>${esc(sparepart.nama)}</b>? Transaksi yang sudah tersimpan tidak berubah.`, () => {
+            const [removed] = db.assetCatalog.splice(index, 1);
+            if (!dbSave()) { db.assetCatalog.splice(index, 0, removed); return; }
+            closeM(); render(); toast('Sparepart dihapus.');
           });
         }
         let FIN_ROWS = [];
@@ -2374,7 +2492,7 @@
           FIN_ROWS = record ? [{
             kegiatan: finNeedValue(record), jenisApar: finNeedValue(record) === 'ganti_spare_part' ? '' : finType(record),
             ukuran: finNeedValue(record) === 'ganti_spare_part' ? '' : finSize(record), sparepart: record.sparepart || '',
-            jumlah: Number(record.jumlah) || 1, kodeApar: record.kodeApar || ''
+            jumlah: Number(record.jumlah) || 1, kodeApar: record.kodeApar || '', hargaDasar: Number(record.hargaDasar)
           }] : [{ kegiatan: 'refill', jenisApar: '', ukuran: '', sparepart: '', jumlah: 1, kodeApar: '' }];
           const types = finTypeOptions();
           openM(mHead(id ? 'Edit Transaksi Keuangan' : 'Tambah Transaksi Keuangan')
@@ -2421,12 +2539,12 @@
         function finSave(id) {
           const date = $('#finDate').value;
           if (!validDate(date)) return finError('Tanggal transaksi tidak valid.');
-          const rows = [...$('#finRows').querySelectorAll('.fin-row')].map(element => {
+          const rows = [...$('#finRows').querySelectorAll('.fin-row')].map((element, index) => {
             const kegiatan = element.querySelector('.fin-activity').value, isSparepart = kegiatan === 'ganti_spare_part';
             return {
               kegiatan, sparepart: isSparepart ? element.querySelector('.fin-sparepart').value : '',
               jenisApar: isSparepart ? '' : element.querySelector('.fin-type').value,
-              ukuran: isSparepart ? '' : element.querySelector('.fin-size').value,
+              ukuran: isSparepart ? '' : element.querySelector('.fin-size').value, hargaDasar: FIN_ROWS[index].hargaDasar,
               jumlah: Number(element.querySelector('.fin-quantity').value), kodeApar: ''
             };
           });
@@ -2434,7 +2552,8 @@
           for (const row of rows) {
             if (!FIN_NEEDS.some(([value]) => value === row.kegiatan)) return finError('Pilih kegiatan transaksi yang valid.');
             if (row.kegiatan === 'ganti_spare_part') {
-              if (!sparepartOptions().includes(row.sparepart)) return finError('Pilih sparepart aktif yang memiliki harga dasar.');
+              const hasSavedPrice = row.hargaDasar !== undefined && row.hargaDasar !== null && Number.isFinite(Number(row.hargaDasar)) && Number(row.hargaDasar) >= 0;
+              if (!sparepartOptions().includes(row.sparepart) && !hasSavedPrice) return finError('Pilih sparepart aktif yang memiliki harga dasar.');
             } else if (!finTypeOptions().includes(row.jenisApar) || !finSizeOptions(row.jenisApar).includes(row.ukuran)) return finError('Pilih jenis APAR dan ukuran yang valid.');
             if (!Number.isInteger(row.jumlah) || row.jumlah < 1) return finError('Jumlah harus berupa bilangan bulat minimal 1.');
             if (finBasePrice(row) === null) return finError(row.kegiatan === 'ganti_spare_part'
@@ -2464,13 +2583,14 @@
         function finRowActivity(index, value) {
           const row = FIN_ROWS[index];
           row.kegiatan = value;
+          row.hargaDasar = null;
           if (value === 'ganti_spare_part') { row.jenisApar = ''; row.ukuran = ''; }
           else row.sparepart = '';
           finRefreshRows();
         }
-        function finRowType(index, value) { FIN_ROWS[index].jenisApar = value; FIN_ROWS[index].ukuran = ''; finRefreshRows(); }
-        function finRowSize(index, value) { FIN_ROWS[index].ukuran = value; finRefreshRows(); }
-        function finRowSparepart(index, value) { FIN_ROWS[index].sparepart = value; finRefreshRows(); }
+        function finRowType(index, value) { FIN_ROWS[index].jenisApar = value; FIN_ROWS[index].ukuran = ''; FIN_ROWS[index].hargaDasar = null; finRefreshRows(); }
+        function finRowSize(index, value) { FIN_ROWS[index].ukuran = value; FIN_ROWS[index].hargaDasar = null; finRefreshRows(); }
+        function finRowSparepart(index, value) { FIN_ROWS[index].sparepart = value; FIN_ROWS[index].hargaDasar = null; finRefreshRows(); }
         function finRowQuantity(index, value) {
           FIN_ROWS[index].jumlah = value;
           const row = FIN_ROWS[index], price = finBasePrice(row);
@@ -2506,15 +2626,15 @@
           { id: 'dashboard', t: 'Dashboard', i: 'fa-house' },
           { sec: 'APAR' },
           { g: 'master', t: 'Menu Master', i: 'fa-sitemap', ch: [['apar', 'APAR'], ['itemcheck', 'Item Check'], ['area', 'Area'], ['pic-area', 'PIC Area']] },
-          { g: 'inspection', t: 'Inspeksi & Peta', i: 'fa-clipboard-check', ch: [['inspeksi', 'Inspeksi Baru'], ['verifikasi', 'Verifikasi Temuan'], ['peta', 'Peta APAR']] },
+          { g: 'inspection', t: 'Inspeksi & Peta', i: 'fa-clipboard-check', ch: [['inspeksi', 'Inspeksi Baru'], ['peta', 'Peta APAR']] },
           { id: 'pic-followup', t: 'Temuan & Follow Up', i: 'fa-screwdriver-wrench' },
           { g: 'laporan', t: 'Laporan', i: 'fa-file-invoice', ch: [['riwayat', 'Riwayat Inspeksi'], ['belum', 'Belum Inspeksi'], ['kadaluarsa', 'Kadaluarsa'], ['penggunaan', 'Riwayat Penggunaan']] },
           { id: 'keuangan', t: 'Keuangan APAR', i: 'fa-wallet' }
         ];
-        const PAGES = { dashboard: pDashboard, apar: pApar, itemcheck: pItem, area: pArea, 'pic-area': pPicArea, 'pic-followup': pPicFollowup, inspeksi: pInspeksi, verifikasi: pVerifikasiApar, peta: pMap, riwayat: pRiwayat, belum: pBelum, kadaluarsa: pExp, penggunaan: pPakai, keuangan: pFin };
+        const PAGES = { dashboard: pDashboard, apar: pApar, itemcheck: pItem, area: pArea, 'pic-area': pPicArea, 'pic-followup': pPicFollowup, inspeksi: pInspeksi, peta: pMap, riwayat: pRiwayat, belum: pBelum, kadaluarsa: pExp, penggunaan: pPakai, keuangan: pFin };
         const PAGE_PERMISSION = {
-          dashboard: 'apar', apar: 'apar_master', itemcheck: 'itemcheck', area: 'area_apar', 'pic-area': 'area_apar', 'pic-followup': 'apar_followup', inspeksi: 'inspeksi_baru_apar', verifikasi: 'apar_verifikasi',
-          peta: 'peta_apar', riwayat: 'riwayat_apar', belum: 'laporan_apar', kadaluarsa: 'laporan_apar',
+          dashboard: 'apar', apar: 'apar_master', itemcheck: 'itemcheck', area: 'area_apar', 'pic-area': 'area_apar', 'pic-followup': 'apar_followup', inspeksi: 'inspeksi_baru_apar',
+          peta: 'peta_apar', riwayat: 'riwayat_apar', belum: 'apar_belum_inspeksi', kadaluarsa: 'apar_kadaluarsa',
           penggunaan: 'laporan_apar', keuangan: 'keuangan'
         };
         const open = new Set();
@@ -2526,7 +2646,7 @@
             return 'dashboard';
           }
           if (!PAGES[h]) return 'dashboard';
-          if (h === 'pic-followup' && !isPicApar()) {
+          if (h === 'pic-followup' && !isPicApar() && !isAdmin()) {
             history.replaceState(null, '', location.pathname + location.search + '#dashboard');
             toast('Akses ditolak', 'err');
             return 'dashboard';
@@ -2544,7 +2664,7 @@
           $('#nav').innerHTML = MENU.map(m => {
             if (m.sec) return `<p class="px-3 pt-3 text-[10px] font-semibold text-slate-400 uppercase tracking-wider">${m.sec}</p>`;
             if (!m.ch) {
-              if (m.id === 'pic-followup' && !isPicApar()) return '';
+              if (m.id === 'pic-followup' && !isPicApar() && !isAdmin()) return '';
               if (!canAccessModule(USER, PAGE_PERMISSION[m.id], AUTH_DB)) return '';
               return `<a href="#${m.id}" class="flex items-center gap-3 px-3 py-2.5 rounded-md transition ${c === m.id ? 'bg-blue-600/30 text-white font-medium border-l-4 border-blue-500' : 'hover:bg-slate-700/50 hover:text-white'}"><i class="fa-solid ${m.i} w-4 text-center ${c === m.id ? 'text-blue-400' : 'text-slate-400'}"></i><span>${m.t}</span></a>`;
             }
@@ -2558,6 +2678,9 @@
         function render() {
           charts.forEach(x => x.destroy()); charts = [];
           nav(); PAGES[cur()](); window.scrollTo(0, 0);
+          if (!mayExportReports()) {
+            document.querySelectorAll('[onclick*="APR.dashboardExport"],[onclick*="APR.exp("],[onclick*="APR.finExportForm"]').forEach(button => button.remove());
+          }
           sideClose();
         }
         const sideClose = () => { $('#sidebar').classList.add('-translate-x-full'); $('#overlay').classList.add('hidden'); };
@@ -2585,12 +2708,11 @@
             closeM();
           },
           ok: () => FORM.onOk(),
-          aparForm, aparDel, qr, qrDl, qrPrint, itemForm, itemDel, areaForm, areaDel, basePriceForm, basePriceDel, finForm, finExportForm, finExport, finAddRow, finRemoveRow, finRowActivity, finRowType, finRowSize, finRowSparepart, finRowQuantity, finSave, finDel,
+          aparForm, aparDel, qr, qrDl, qrPrint, itemForm, itemDel, areaForm, areaDel, basePriceForm, basePriceDel, assetSparepartForm, assetSparepartDel, scanApar, resolveScanCode, finForm, finExportForm, finExport, finAddRow, finRemoveRow, finRowActivity, finRowType, finRowSize, finRowSparepart, finRowQuantity, finSave, finDel,
           openAparImport, loadAparExcel: readAparImportFile, selectAparImportSheet, importAparColumn: importAparColumn, commitAparImport,
           view: viewInsp, exp: k => EXPORTS[k](), dashboardExport,
           insSelect, insAreaSelect, insItemStatus, toggleUsageCondition, locationPreview, useLocation, saveInspection, inspect: inspectApar,
-          addAparPic, setAparPic, setAparInspectors, openAparFollowupDepartment, backAparFollowupDepartments, viewAparFinding, editAparFollowup, aparFollowupFiles, removeAparFollowupPhoto, saveAparFollowup, reviewAparFollowup, saveAparVerification, viewAparFollowupHistory,
-          pVerifikasiApar,
+          addAparPic, setAparPic, setAparInspectors, openAparFollowupDepartment, backAparFollowupDepartments, viewAparFinding, editAparFollowup, aparFollowupFiles, removeAparFollowupPhoto, saveAparFollowup, viewAparFollowupHistory,
           mapFilter: area => { ST.mapArea = area; pMap(); }, pgMap: pMap,
           dashFilter: () => { const s = $('#dS').value, e = $('#dE').value; if (!s || !e) return toast('Isi bulan mulai & selesai', 'err'); if (s > e) return toast('Bulan mulai tidak boleh melewati bulan selesai', 'err'); ST.dash = { s, e }; render(); },
           dashReset: () => { ST.dash = { s: TODAY.slice(0, 7), e: TODAY.slice(0, 7) }; render(); },

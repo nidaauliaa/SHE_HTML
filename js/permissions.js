@@ -1,7 +1,7 @@
 const ROLE_DEFINITIONS = [
     { id: 'admin', label: 'Admin SHE', description: 'Kelola semua data dan modul.' },
     { id: 'petugas_she', label: 'Petugas SHE', description: 'Menginput inspeksi SHE dan Patrol 5R serta memverifikasi temuan.' },
-    { id: 'petugas_apar', label: 'Petugas APAR', description: 'Menginput inspeksi pada area yang ditugaskan, memverifikasi tindak lanjut temuan, melihat riwayat inspeksi sendiri, serta mengakses peta APAR.' },
+    { id: 'petugas_apar', label: 'Petugas APAR', description: 'Menginput inspeksi pada area yang ditugaskan, melihat dashboard dan riwayat inspeksi sendiri, serta mengakses peta APAR.' },
     { id: 'supervisor', label: 'Supervisor', description: 'Menginput patroli 5R dan temuan pada area sesuai scope.' },
     { id: 'pic_area', label: 'PIC Area', description: 'Melihat riwayat dan memperbarui temuan pada area yang ditugaskan untuk tiap modul.' }
 ];
@@ -10,12 +10,13 @@ const CORE_MODULE_IDS = new Set(['apar', 'patrol5r', 'accident', 'users']);
 const MODULE_ROLE_ACCESS = {
     peta_apar: ['admin', 'petugas_she', 'petugas_apar'],
     apar: ['petugas_apar', 'petugas_she'],
-    apar_verifikasi: ['petugas_apar'],
     // REVISI: halaman master APAR tidak termasuk hak akses Petugas APAR.
     apar_master: ['petugas_she'],
     inspeksi_apar: ['petugas_apar', 'petugas_she'],
     riwayat_apar: ['petugas_apar', 'petugas_she'],
     laporan_apar: ['petugas_she'],
+    apar_belum_inspeksi: ['petugas_apar', 'petugas_she'],
+    apar_kadaluarsa: ['petugas_apar', 'petugas_she'],
     // REVISI: Item Check hanya dapat dikelola admin.
     itemcheck: [],
     keuangan: [],
@@ -75,6 +76,10 @@ function hasRole(user, role, data) {
 
 function isAdmin() {
     return hasRole(me(), 'admin');
+}
+
+function canExportReports(user, data) {
+    return hasRole(user, 'admin', data) || hasRole(user, 'petugas_she', data);
 }
 
 function canAccessModule(user, module, data) {

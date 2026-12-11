@@ -4,8 +4,21 @@ const MON = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Ag
 const dLong = d => { const [y, m, x] = d.split('-'); return `${x} ${MON[+m - 1]} ${y}` }, dShort = d => { const [y, m, x] = d.split('-'); return `${x} ${MONS[+m - 1]} ${y.slice(2)}` }, dSlash = d => d ? d.split('-').reverse().join('/') : '';
 const SIGN0 = { n1: 'Aditya Saputra', j1: 'SPV SHE', n2: '...............', j2: 'SPV/ Leader Dept.' };
 const SHORT = { 'Bus': 'BUS', 'Minibus': 'MINIBUS', 'Bus & Box HD': 'BUS BOX HD', 'Production Component': 'COMPONENT', 'Office': 'OFFICE', 'Gudang': 'GUDANG' };
+const FIND_DEPT = { 'Bus': 'BUS', 'Minibus': 'MINI BUS', 'Bus & Box HD': 'BUS BOX HD', 'Production Component': 'COMPONENT', 'Office': 'OFFICE', 'Gudang': 'GUDANG' };
+const MONTHLY_REPORT_DEPT_ORDER = ['Minibus', 'Bus', 'Bus & Box HD', 'Production Component', 'Office', 'Gudang'];
+const MONTHLY_REPORT_DEPT_LABEL = { 'Bus & Box HD': 'Box&HD', 'Production Component': 'Component' };
+const MONTHLY_REPORT_DEPT_COLOR = { 'Minibus': '5B9BD5', 'Bus': 'ED7D31', 'Bus & Box HD': 'A5A5A5', 'Production Component': 'FFC000', 'Office': '70AD47', 'Gudang': '7030A0' };
+const MON_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const BCX = { Body: 'ED7D31', Putty: '548235', Painting: 'FFD966', Finishing: 'FF3399' }, PALX = ['5B9BD5', 'A5A5A5', '70AD47', '9E480E', '7030A0', '00B0F0', 'C00000', 'FFC000', '264478', '636363'];
 const bcx = b => BCX[b] || PALX[BNAMES.indexOf(b) % PALX.length], rd2 = z => z == null ? null : Math.round(z * 100) / 100, cm = z => z == null ? '-' : z.toFixed(2).replace('.', ',');
+function canExportReport() {
+    return typeof canExportReports === 'function' && canExportReports(me());
+}
+function guardReportExport() {
+    if (canExportReport()) return true;
+    alert('Akses ditolak');
+    return false;
+}
 // ---------- data satu hari untuk satu departemen
 const datesFor = (p5, d) => [...new Set(p5.filter(x => AR(x.bag).d === d).map(x => x.date))].sort().reverse();
 function dayData(p5, date, dept) {
@@ -54,14 +67,16 @@ async function buildExcelDay(D, sg) {
     // ---- sheet temuan per bagian
     for (const b of D.bags) {
         let nm = `FT ${SHORT[D.dept]} ${b.b.toUpperCase()}`.replace(/[\\\/?*\[\]:]/g, ' ').slice(0, 31), k = 2; while (used.has(nm)) nm = nm.slice(0, 28) + ' ' + (k++); used.add(nm);
-        const s = XL.Sheet(nm, { zoom: 40, fit: 'width' });[[0, 9], [1, 20.6], [2, 20], [3, 7.2], [4, 50.2], [5, 48.6], [6, 48.6], [7, 16.2], [8, 22.1], [9, 19], [10, 47.3], [11, 15]].forEach(([c, w]) => s.colW(c, w));
-        s.rowH(0, 16.5).rowH(3, 30).rowH(4, 29.15);
-        const tt = `HASIL TEMUAN PATROL 5RK3 ${b.b.toUpperCase()} ${dept}`, tb = (r, c) => ({ l: c === 1 ? 'medium' : null, r: c === 11 ? 'medium' : null, t: r === 1 ? 'medium' : null, b: r === 3 ? 'thin' : null });
-        for (let r = 1; r <= 3; r++)for (let c = 1; c <= 11; c++)s.style(r, c, { font: { sz: r === 1 && c === 1 ? 26 : 12, b: r === 1 && c === 1 }, al: C, bd: tb(r, c) });
-        s.set(1, 1, tt, { font: { sz: 26, b: 1 }, al: C, bd: tb(1, 1) }).merge(1, 1, 3, 11);
-        const hd = ['Departemen', 'Bagian', 'No', 'Temuan', 'Keterangan', 'Perbaikan', '5R', 'PIC', 'Due Date', 'Update', 'Status'];
-        hd.forEach((h, i) => s.set(4, 1 + i, h, { font: { sz: 16, b: 1 }, al: C, fill: h === '5R' ? '00FF00' : null, bd: { l: i === 0 ? 'medium' : 'thin', r: i === 10 ? 'medium' : 'thin', t: 'medium', b: 'thin' } }));
-        const N = Math.max(1, b.tm.length), R1 = 5, R2 = R1 + N - 1, bd = (r, c) => ({ l: c === 1 ? 'medium' : 'thin', r: c === 11 ? 'medium' : 'thin', t: 'thin', b: r === R2 ? 'medium' : 'thin' });
+        const N = Math.max(1, b.tm.length), R1 = 5, R2 = R1 + N - 1;
+        const s = XL.Sheet(nm, { zoom: 40, fit: 'width', scale: 44, orientation: 'landscape', printArea: `$B$2:$M$${R2 + 1}` });
+        [[0, 9], [1, 9.25], [2, 14.25], [3, 7.25], [4, 50.25], [5, 62.75], [6, 46.0833333333], [7, 39.3333333333], [8, 12.0833333333], [9, 22.0833333333], [10, 24.3333333333], [11, 47.3333333333], [12, 10.25]].forEach(([c, w]) => s.colW(c, w));
+        s.colW(7, 0).rowH(0, 16.5).rowH(3, 30).rowH(4, 29.15);
+        const tt = `HASIL TEMUAN PATROL 5RK3 ${b.b.toUpperCase()} ${dept}`, tb = (r, c) => ({ l: c === 1 ? 'medium' : null, r: c === 12 ? 'medium' : null, t: r === 1 ? 'medium' : null, b: r === 3 ? 'thin' : null });
+        for (let r = 1; r <= 3; r++)for (let c = 1; c <= 12; c++)s.style(r, c, { font: { sz: r === 1 && c === 1 ? 26 : 12, b: r === 1 && c === 1 }, al: C, bd: tb(r, c) });
+        s.set(1, 1, tt, { font: { sz: 26, b: 1 }, al: C, bd: tb(1, 1) }).merge(1, 1, 3, 12);
+        const hd = ['DEPT', 'BAG', 'No', 'Temuan', 'Keterangan', 'Perbaikan', 'POTENSI BAHAYA STOP 7', '5R', 'PIC', 'Due Date', 'Update', 'Status'];
+        hd.forEach((h, i) => s.set(4, 1 + i, h, { font: { sz: 16, b: 1 }, al: C, fill: h === '5R' ? '00FF00' : null, bd: { l: i === 0 ? 'medium' : 'thin', r: i === 11 ? 'medium' : 'thin', t: 'medium', b: 'thin' } }));
+        const bd = (r, c) => ({ l: c === 1 ? 'medium' : 'thin', r: c === 12 ? 'medium' : 'thin', t: 'thin', b: r === R2 ? 'medium' : 'thin' });
         const fit = (p, W) => p ? (sc => ({ w: Math.round(p.w * sc), h: Math.round(p.h * sc) }))(Math.min((W - 16) / p.w, 430 / p.h, 1.5)) : null,
             photoLayout = (photos, W) => {
                 let y = 0;
@@ -72,23 +87,23 @@ async function buildExcelDay(D, sg) {
                 }
                 return { items, height: Math.max(0, y - 8) };
             },
-            WE = XL.px(50.2), WK = XL.px(47.3), inf = [];
+            WE = XL.px(50.25), WK = XL.px(47.3333333333), inf = [];
         for (const t of b.tm) inf.push({ f: await Promise.all(tmPhotos(t).map(photoInfo)), u: await Promise.all(tmUpdatePhotos(t).map(photoInfo)) });
         for (let i = 0; i < N; i++) {
             const r = R1 + i, t = b.tm[i], P = inf[i] || {}, df = photoLayout(P.f || [], WE), du = photoLayout(P.u || [], WK);
-            s.rowH(r, t ? Math.max(96, Math.round((Math.max(df.height, du.height) + 16) * .75)) : 60);
+            s.rowH(r, t ? Math.max(232, Math.round((Math.max(df.height, du.height) + 16) * .75)) : 232);
             const F = (sz, o = {}) => ({ font: { sz }, bd: bd(r, 0), ...o });
-            for (let c = 1; c <= 11; c++)s.style(r, c, { font: { sz: 16 }, al: C, bd: bd(r, c) });
-            if (i === 0) { s.set(r, 1, D.dept.toUpperCase(), { font: { sz: 20 }, al: { h: 'center', v: 'center', rot: 255 }, bd: bd(r, 1) }).set(r, 2, b.b.toUpperCase(), { font: { sz: 24 }, al: { h: 'center', v: 'center', rot: 255 }, bd: bd(r, 2) }) }
+            for (let c = 1; c <= 12; c++)s.style(r, c, { font: { sz: 16 }, al: C, bd: bd(r, c) });
+            if (i === 0) { s.set(r, 1, FIND_DEPT[D.dept] || D.dept.toUpperCase(), { font: { sz: 20 }, al: { h: 'center', v: 'center', rot: 255 }, bd: bd(r, 1) }).set(r, 2, b.b.toUpperCase(), { font: { sz: 24 }, al: { h: 'center', v: 'center', rot: 255 }, bd: bd(r, 2) }) }
             if (!t) { s.set(r, 3, '-', { font: { sz: 24 }, al: C, bd: bd(r, 3) }).set(r, 5, 'Tidak ada temuan', { font: { sz: 24 }, al: { v: 'center', wrap: 1 }, bd: bd(r, 5) }); continue }
             s.set(r, 3, i + 1, { font: { sz: 24 }, al: C, bd: bd(r, 3) }).set(r, 5, t.ket || '', { font: { sz: 24 }, al: { v: 'center', wrap: 1 }, bd: bd(r, 5) }).set(r, 6, t.perb || '', { font: { sz: 16 }, al: { v: 'center', wrap: 1 }, bd: bd(r, 6) })
-                .set(r, 7, RL[t.r] || t.r, { font: { sz: 24 }, al: { h: 'center', v: 'center', wrap: 1 }, bd: bd(r, 7) }).set(r, 8, t.pic || '', { font: { sz: 16 }, al: { h: 'center', v: 'center', wrap: 1 }, bd: bd(r, 8) }).set(r, 9, dSlash(t.due), { font: { sz: 16 }, al: C, bd: bd(r, 9) })
-                .set(r, 11, String(t.status).toUpperCase(), { font: { sz: 16 }, al: C, bd: bd(r, 11) });
+                .set(r, 8, RL[t.r] || t.r, { font: { sz: 24 }, al: { h: 'center', v: 'center', wrap: 1 }, bd: bd(r, 8) }).set(r, 9, t.pic || '', { font: { sz: 16 }, al: { h: 'center', v: 'center', wrap: 1 }, bd: bd(r, 9) }).set(r, 10, dSlash(t.due), { font: { sz: 16 }, al: C, bd: bd(r, 10) })
+                .set(r, 12, String(t.status).toUpperCase(), { font: { sz: 16 }, al: C, bd: bd(r, 12) });
             const ph = (layout, col, W) => layout.items.forEach(({ p, d, y }) => {
                 const top = s.topPx(r) + Math.max(0, Math.round((s.rowPx(r) - layout.height) / 2)) + y;
                 s.image(p.bytes, p.ext, s.leftPx(col) + Math.round((W - d.w) / 2), top, d.w, d.h);
             });
-            ph(df, 4, WE); ph(du, 10, WK)
+            ph(df, 4, WE); ph(du, 11, WK)
         }
         if (N > 1) { s.merge(R1, 1, R2, 1).merge(R1, 2, R2, 2) }
         sheets.push(s)
@@ -96,6 +111,7 @@ async function buildExcelDay(D, sg) {
     return { sheets }
 }
 async function exportExcelDay(p5, date, dept, sg) {
+    if (!guardReportExport()) return;
     const D = dayData(p5, date, dept); if (!D.bags.length) return alert(`Tidak ada inspeksi ${dept} pada ${dLong(date)}.`);
     XL.download(`HASIL TEMUAN ${dLong(date)} (${dept}).xlsx`, await buildExcelDay(D, sg))
 }
@@ -122,12 +138,13 @@ function pdfHtml(D, sg) {
  <div class="sig"><div><div>Dibuat oleh,</div><div class="sp"></div><div class="nm"><b><u>${esc(sg.n1)}</u></b></div><div>${esc(sg.j1)}</div></div><div><div>Menyetujui,</div><div class="sp"></div><div class="nm"><u>${esc(sg.n2)}</u></div><div>${esc(sg.j2)}</div></div></div></div>`;
     for (const b of D.bags) {
         const N = Math.max(1, b.tm.length);
-        h += `<div class="pr pb"><table class="ft"><tr><th colspan="11" class="tt">HASIL TEMUAN PATROL 5RK3 ${esc(b.b.toUpperCase())} ${esc(dept)}</th></tr><tr><th>Departemen</th><th>Bagian</th><th>No</th><th>Temuan</th><th>Keterangan</th><th>Perbaikan</th><th class="g5">5R</th><th>PIC</th><th>Due Date</th><th>Update</th><th>Status</th></tr>` +
-            (b.tm.length ? b.tm.map((t, i) => `<tr>${i === 0 ? `<td rowspan="${N}" class="vt">${esc(D.dept.toUpperCase())}</td><td rowspan="${N}" class="vt">${esc(b.b.toUpperCase())}</td>` : ''}<td class="c">${i + 1}</td><td class="ph">${tmPhotos(t).map(src => `<img style="display:block;max-width:100%;max-height:80px;margin:2px auto" src="${src}">`).join('')}</td><td>${esc(t.ket || '')}</td><td>${esc(t.perb || '')}</td><td class="c"><b>${RL[t.r] || t.r}</b></td><td>${esc(t.pic || '')}</td><td class="c">${dSlash(t.due)}</td><td class="ph">${tmUpdatePhotos(t).map(src => `<img style="display:block;max-width:100%;max-height:80px;margin:2px auto" src="${src}">`).join('')}</td><td>${String(t.status).toUpperCase()}</td></tr>`).join('') : `<tr><td class="vt">${esc(D.dept.toUpperCase())}</td><td class="vt">${esc(b.b.toUpperCase())}</td><td class="c">-</td><td colspan="8">Tidak ada temuan</td></tr>`) + `</table></div>`
+        h += `<div class="pr pb"><table class="ft"><tr><th colspan="11" class="tt">HASIL TEMUAN PATROL 5RK3 ${esc(b.b.toUpperCase())} ${esc(dept)}</th></tr><tr><th>DEPT</th><th>BAG</th><th>No</th><th>Temuan</th><th>Keterangan</th><th>Perbaikan</th><th class="g5">5R</th><th>PIC</th><th>Due Date</th><th>Update</th><th>Status</th></tr>` +
+            (b.tm.length ? b.tm.map((t, i) => `<tr>${i === 0 ? `<td rowspan="${N}" class="vt">${esc(FIND_DEPT[D.dept] || D.dept.toUpperCase())}</td><td rowspan="${N}" class="vt">${esc(b.b.toUpperCase())}</td>` : ''}<td class="c">${i + 1}</td><td class="ph">${tmPhotos(t).map(src => `<img style="display:block;max-width:100%;max-height:230px;margin:2px auto" src="${src}">`).join('')}</td><td>${esc(t.ket || '')}</td><td>${esc(t.perb || '')}</td><td class="c"><b>${RL[t.r] || t.r}</b></td><td>${esc(t.pic || '')}</td><td class="c">${dSlash(t.due)}</td><td class="ph">${tmUpdatePhotos(t).map(src => `<img style="display:block;max-width:100%;max-height:230px;margin:2px auto" src="${src}">`).join('')}</td><td>${String(t.status).toUpperCase()}</td></tr>`).join('') : `<tr><td class="vt">${esc(FIND_DEPT[D.dept] || D.dept.toUpperCase())}</td><td class="vt">${esc(b.b.toUpperCase())}</td><td class="c">-</td><td colspan="8">Tidak ada temuan</td></tr>`) + `</table></div>`
     }
     return h
 }
 function exportPdfDay(p5, date, dept, sg) {
+    if (!guardReportExport()) return;
     const D = dayData(p5, date, dept); if (!D.bags.length) return alert(`Tidak ada inspeksi ${dept} pada ${dLong(date)}.`);
     if (!document.getElementById('prStyle2')) document.head.insertAdjacentHTML('beforeend', `<style id="prStyle2">#printArea{display:none}@page{size:A4 landscape;margin:7mm}@media print{body>*:not(#printArea){display:none!important}#printArea{display:block!important}#printArea *{-webkit-print-color-adjust:exact;print-color-adjust:exact}.pb{page-break-before:always}}
  .pr{font-family:"Times New Roman",serif;color:#000;font-size:11px}.pr h1{font-size:19px;margin:0 0 4px}.pr .c{text-align:center}.pr .rt{text-align:right;font-weight:700;font-size:13px;margin-bottom:4px}
@@ -138,13 +155,222 @@ function exportPdfDay(p5, date, dept, sg) {
     let pa = document.getElementById('printArea'); if (!pa) { document.body.insertAdjacentHTML('beforeend', '<div id="printArea"></div>'); pa = document.getElementById('printArea') }
     pa.innerHTML = pdfHtml(D, sg); document.title = `HASIL TEMUAN ${dLong(date)} (${dept})`; window.addEventListener('afterprint', () => { pa.innerHTML = '' }, { once: true }); setTimeout(() => window.print(), 250)
 }
+
+// ================= EKSPOR HASIL INSPEKSI (DASHBOARD) =================
+let IEXP = null;
+function inspectionRecords(p5, scope, month) {
+    return p5.filter(x => x.date.slice(0, 7) === month && (scope === '__ALL__' || AR(x.bag).d === scope));
+}
+function inspectionRows(records) {
+    return records.map(record => {
+        const area = AR(record.bag);
+        const values = R5.map(r => rAvg(record, r));
+        return { dept: area.d, area: area.b, date: record.date, values, average: mean(values.filter(v => v != null)) };
+    }).sort((a, b) => (a.dept || '').localeCompare(b.dept || '') || (a.area || '').localeCompare(b.area || ''));
+}
+function inspectionGraphicData(records, scope, month) {
+    const allDepartments = scope === '__ALL__';
+    const items = allDepartments
+        ? [...new Set(records.map(record => AR(record.bag).d).filter(Boolean))].sort().map(dept => {
+            const deptRecords = records.filter(record => AR(record.bag).d === dept);
+            return {
+                b: dept,
+                v: R5.map(r => rd2(mean(deptRecords.map(record => rAvg(record, r)).filter(v => v != null))))
+            };
+        })
+        : [...new Set(records.map(record => record.bag))].map(areaId => {
+            const area = AR(areaId);
+            const areaRecords = records.filter(record => record.bag === areaId);
+            return {
+                b: area.b,
+                v: R5.map(r => rd2(mean(areaRecords.map(record => rAvg(record, r)).filter(v => v != null))))
+            };
+        }).sort((a, b) => a.b.localeCompare(b.b, 'id'));
+    return { month, dept: allDepartments ? 'ALL DEPARTEMEN' : scope, bags: items };
+}
+function openInspectionExport(kind, p5) {
+    if (!guardReportExport()) return;
+    let dg = document.getElementById('inspExpDlg');
+    if (!dg) { document.body.insertAdjacentHTML('beforeend', '<dialog id="inspExpDlg" style="width:min(520px,94vw)"></dialog>'); dg = document.getElementById('inspExpDlg') }
+    const months = [...new Set(p5.map(x => x.date.slice(0, 7)))].sort().reverse();
+    IEXP = { kind, p5, month: months[0] || today().slice(0, 7) };
+    dg.innerHTML = `<h3 style="margin:0 0 4px">${kind === 'excel' ? '⬇ Export Excel' : '🖨 Export PDF'} — Hasil Inspeksi</h3>
+    <p style="margin:0 0 10px;color:var(--mut);font-size:12.5px">Laporan hasil nilai patroli per bulan untuk semua departemen.</p>
+    <div><label>Bulan inspeksi</label><select id="inspMonth" onchange="IEXP.month=this.value;inspExportInfo()">${months.length ? months.map(m => `<option value="${m}" ${m === IEXP.month ? 'selected' : ''}>${ML(m)}</option>`).join('') : `<option value="${IEXP.month}">${ML(IEXP.month)}</option>`}</select></div>
+    <div id="inspExportInfo" style="margin:10px 0 0;font-size:12.5px"></div>
+    <div style="margin-top:18px;display:flex;gap:8px;justify-content:flex-end"><button class="btn g" onclick="document.getElementById('inspExpDlg').close()">Batal</button><button class="btn" id="inspGo" onclick="exportInspectionNow()">Export ${kind === 'excel' ? 'Excel' : 'PDF'}</button></div>`;
+    dg.showModal();
+    inspExportInfo();
+}
+function inspExportInfo() {
+    const rows = inspectionRows(inspectionRecords(IEXP.p5, '__ALL__', IEXP.month));
+    document.getElementById('inspExportInfo').innerHTML = rows.length
+        ? `<span style="color:#0c7a55">✔ ${rows.length} hasil inspeksi bagian tersedia.</span>`
+        : '<span style="color:var(--bad)">⚠ Tidak ada hasil inspeksi untuk pilihan ini.</span>';
+}
+function monthlyReportPeriod(month) {
+    const [year, monthNumber] = month.split('-');
+    return `${MON_EN[Number(monthNumber) - 1]} ${year}`;
+}
+function monthlyInspectionData(records) {
+    const departments = [...new Set(records.map(record => AR(record.bag).d).filter(Boolean))].sort((a, b) => {
+        const ai = MONTHLY_REPORT_DEPT_ORDER.indexOf(a), bi = MONTHLY_REPORT_DEPT_ORDER.indexOf(b);
+        return (ai < 0 ? MONTHLY_REPORT_DEPT_ORDER.length : ai) - (bi < 0 ? MONTHLY_REPORT_DEPT_ORDER.length : bi) || a.localeCompare(b);
+    });
+    const scores = departments.map(department => {
+        const deptRecords = records.filter(record => AR(record.bag).d === department);
+        return R5.map(criterion => rd2(mean(deptRecords.map(record => rAvg(record, criterion)).filter(value => value != null))));
+    });
+    const findings = departments.map(department => {
+        const items = records.filter(record => AR(record.bag).d === department).flatMap(record => record.tm || []);
+        const completed = items.filter(item => ['selesai', 'terverifikasi'].includes(item.status)).length;
+        return { department, total: items.length, completed, rate: items.length ? completed / items.length : 0 };
+    });
+    return {
+        departments,
+        scores,
+        criterionAverages: R5.map((_, index) => rd2(mean(scores.map(values => values[index]).filter(value => value != null)))),
+        departmentAverages: scores.map(values => rd2(mean(values.filter(value => value != null)))),
+        findings
+    };
+}
+function exportInspectionExcel(records, month) {
+    if (!guardReportExport()) return;
+    const D = monthlyInspectionData(records), period = monthlyReportPeriod(month), deptCount = D.departments.length,
+        averageCol = 3 + deptCount, lastCol = averageCol, sheetName = period, col = XL.col;
+    const border = { l: 'thin', r: 'thin', t: 'thin', b: 'thin' }, center = { h: 'center', v: 'center' },
+        tableHead = { font: { sz: 14, b: 1 }, al: center, bd: border },
+        numberCell = { font: { sz: 14 }, al: center, bd: border, fmt: '0.00' },
+        averageCell = { font: { sz: 14, b: 1 }, al: center, bd: border, fmt: '0.00' },
+        overallAverageCell = { ...averageCell, fill: 'FFFF00' },
+        s = XL.Sheet(sheetName, {
+            zoom: 80, grid: false, fit: 'page', orientation: 'landscape', paperSize: 9,
+            printArea: `$A$2:$${col(lastCol)}$37`
+        });
+    const mergeWithBorder = (r1, c1, r2, c2) => {
+        const baseStyle = s.cells[`${r1},${c1}`].s;
+        for (let row = r1; row <= r2; row++) {
+            for (let column = c1; column <= c2; column++) {
+                const edge = {};
+                if (row === r1) edge.t = border.t;
+                if (row === r2) edge.b = border.b;
+                if (column === c1) edge.l = border.l;
+                if (column === c2) edge.r = border.r;
+                s.style(row, column, { ...baseStyle, bd: edge });
+            }
+        }
+        s.merge(r1, c1, r2, c2);
+    };
+    s.colW(0, 4.375).colW(1, 10.75).colW(2, 7.625);
+    D.departments.forEach((_, index) => s.colW(3 + index, 13.625));
+    s.colW(averageCol, 8);
+    for (let c = averageCol + 1; c <= 16; c++) s.colW(c, 8);
+    s.colW(17, 13.8).colW(18, 12).colW(19, 16.5).colW(20, 7.5);
+    for (let row = 6; row <= 14; row++) s.rowH(row, 19.5);
+    for (let row = 17; row < 17 + D.findings.length; row++) s.rowH(row, 27.75);
+
+    const titleStyle = { font: { sz: 18, b: 1 }, al: center };
+    s.set(1, 0, 'Monthly Report Patrol 5R&K3', titleStyle).merge(1, 0, 2, lastCol);
+    s.set(3, 0, 'Area').set(3, 2, ': KAROSERI MAJ');
+    s.set(4, 0, 'Periode').set(4, 2, `: ${period}`);
+    s.set(4, 15, 'Ket:\nNilai 1 : Sangat Kurang\nNilai 2 : Kurang\nNilai 3 : Cukup\nNilai 4 : Bagus\nNilai 5 : Sangat Bagus', {
+        font: { sz: 10 }, al: { v: 'center', wrap: 1 }, bd: border
+    });
+    mergeWithBorder(4, 15, 7, 19);
+
+    s.set(6, 0, 'NO', tableHead);
+    mergeWithBorder(6, 0, 7, 0);
+    s.set(6, 1, 'KRITERIA', tableHead);
+    mergeWithBorder(6, 1, 7, 2);
+    s.set(6, 3, 'DEPT', tableHead);
+    if (deptCount > 1) mergeWithBorder(6, 3, 6, averageCol - 1);
+    s.set(6, averageCol, 'AVG', tableHead);
+    mergeWithBorder(6, averageCol, 7, averageCol);
+    D.departments.forEach((department, index) => {
+        s.set(7, 3 + index, MONTHLY_REPORT_DEPT_LABEL[department] || department, tableHead);
+    });
+    R5.forEach((criterion, index) => {
+        const row = 8 + index, excelRow = row + 1, firstDeptCol = col(3), lastDeptCol = col(averageCol - 1);
+        s.set(row, 0, index + 1, tableHead);
+        s.set(row, 1, criterion, { ...tableHead, al: { h: 'left', v: 'center', wrap: 1 } });
+        mergeWithBorder(row, 1, row, 2);
+        D.departments.forEach((_, deptIndex) => {
+            s.set(row, 3 + deptIndex, D.scores[deptIndex][index], numberCell);
+        });
+        s.set(row, averageCol, D.criterionAverages[index], averageCell, `AVERAGE(${firstDeptCol}${excelRow}:${lastDeptCol}${excelRow})`);
+    });
+    s.set(14, 0, 'RATA-RATA', { font: { sz: 14 }, al: center, bd: border });
+    mergeWithBorder(14, 0, 14, 2);
+    D.departments.forEach((_, index) => {
+        const letter = col(3 + index);
+        s.set(14, 3 + index, D.departmentAverages[index], averageCell, `AVERAGE(${letter}9:${letter}14)`);
+    });
+    s.set(14, averageCol, rd2(mean(D.departmentAverages.filter(value => value != null))), overallAverageCell,
+        `AVERAGE(${col(3)}15:${col(averageCol - 1)}15)`);
+
+    ['DEPT', 'TEMUAN', 'FOLLOW UP', '%'].forEach((header, index) => {
+        s.set(16, 17 + index, header, tableHead);
+    });
+    D.findings.forEach((item, index) => {
+        const row = 17 + index, excelRow = row + 1, deptLabel = MONTHLY_REPORT_DEPT_LABEL[item.department] || item.department,
+            summaryCell = { font: { sz: 12 }, al: center, bd: border };
+        s.set(row, 17, deptLabel, { ...summaryCell, al: { h: 'left', v: 'center' } });
+        s.set(row, 18, item.total, summaryCell);
+        s.set(row, 19, item.completed, summaryCell);
+        s.set(row, 20, item.rate, { ...summaryCell, fmt: '0%' }, `IFERROR(T${excelRow}/S${excelRow},0)`);
+    });
+
+    let chartWidth = 0;
+    for (let c = 0; c <= lastCol; c++) chartWidth += s.colPx(c);
+    s.chart({
+        sheet: sheetName, catCol: 'B', r1: 9, r2: 14, hr: 8, cats: R5,
+        title: `Monthly Report Patrol 5R&K3 ${period}`, gapWidth: 216,
+        series: D.departments.map((department, index) => ({
+            col: col(3 + index), name: MONTHLY_REPORT_DEPT_LABEL[department] || department,
+            vals: D.scores[index], color: MONTHLY_REPORT_DEPT_COLOR[department] || PALX[index % PALX.length]
+        }))
+    }, 30, s.topPx(15) + 4, Math.max(560, chartWidth - 22), 420);
+    XL.download(`LAPORAN BULANAN PATROL 5R&LK3 ${period}.xlsx`, { sheets: [s] });
+}
+function inspectionPdfHtml(records, scope, month) {
+    const D = inspectionGraphicData(records, scope, month);
+    const titleDept = D.dept;
+    const all = mean(D.bags.flatMap(b => b.v.filter(v => v != null)));
+    let h = `<div class="pr"><h1 class="c">HASIL SAFETY PATROL 5RK3 ${esc(titleDept)}</h1>
+    <div class="rt">Periode : ${esc(ML(month))}</div>
+    <table class="gt"><tr><th></th><th>TARGET</th>${D.bags.map(b => `<th>${esc(b.b.toUpperCase())}</th>`).join('')}<th colspan="2">AVERAGE</th></tr>
+    ${R5.map((r, i) => `<tr><td class="l"><b>${esc(r)}</b></td><td>${TARGET}</td>${D.bags.map(b => `<td>${cm(b.v[i])}</td>`).join('')}${i === 0 ? `<td rowspan="6" class="ov">${cm(all)}</td>` : ''}<td>${cm(mean(D.bags.map(b => b.v[i]).filter(v => v != null)))}</td></tr>`).join('')}
+    <tr><td colspan="2"><b>AVERAGE</b></td>${D.bags.map(b => `<td>${cm(mean(b.v.filter(v => v != null)))}</td>`).join('')}<td></td><td></td></tr></table>
+    <div class="chs">${D.bags.map((b, i) => svgChart('HASIL SAFETY PATROL 5RK3 ', `${b.b.toUpperCase()} ${titleDept}`, R5, b.v, scope === '__ALL__' ? (bcol(b.b) || PALX[i % PALX.length]) : bcx(b.b), b.b.toUpperCase())).join('')}</div>
+    <div class="sig"><div><div>Dibuat oleh,</div><div class="sp"></div><div class="nm"><b><u>${esc((SHEStorage.getJSON('she_sign') || SIGN0).n1)}</u></b></div><div>${esc((SHEStorage.getJSON('she_sign') || SIGN0).j1)}</div></div><div><div>Menyetujui,</div><div class="sp"></div><div class="nm"><u>${esc((SHEStorage.getJSON('she_sign') || SIGN0).n2)}</u></div><div>${esc((SHEStorage.getJSON('she_sign') || SIGN0).j2)}</div></div></div></div>`;
+    return h;
+}
+function exportInspectionPdf(records, scope, month) {
+    if (!guardReportExport()) return;
+    if (!document.getElementById('prStyle2')) document.head.insertAdjacentHTML('beforeend', `<style id="prStyle2">#printArea{display:none}@page{size:A4 landscape;margin:7mm}@media print{body>*:not(#printArea){display:none!important}#printArea{display:block!important}#printArea *{-webkit-print-color-adjust:exact;print-color-adjust:exact}.pr{font-family:"Times New Roman",serif;color:#000}.pr h1{font-size:19px;margin:0 0 4px}.pr .c{text-align:center}.pr .rt{text-align:right;font-weight:700;font-size:13px;margin-bottom:4px}.pr table{border-collapse:collapse;width:100%}.pr th,.pr td{border:1px solid #000;padding:5px;text-align:center;font-size:11px}</style>`);
+    let pa = document.getElementById('printArea'); if (!pa) { document.body.insertAdjacentHTML('beforeend', '<div id="printArea"></div>'); pa = document.getElementById('printArea') }
+    pa.innerHTML = inspectionPdfHtml(records, scope, month);
+    document.title = `HASIL INSPEKSI ${month} (${scope === '__ALL__' ? 'Semua Departemen' : scope})`;
+    window.addEventListener('afterprint', () => { pa.innerHTML = '' }, { once: true });
+    setTimeout(() => window.print(), 250);
+}
+function exportInspectionNow() {
+    if (!guardReportExport()) return;
+    if (!IEXP) return;
+    const records = inspectionRecords(IEXP.p5, '__ALL__', IEXP.month);
+    if (!records.length) return alert('Tidak ada hasil inspeksi untuk pilihan ini.');
+    if (IEXP.kind === 'excel') exportInspectionExcel(records, IEXP.month);
+    else exportInspectionPdf(records, '__ALL__', IEXP.month);
+    document.getElementById('inspExpDlg').close();
+}
 // ================= POPUP EXPORT =================
 let EXP = null;
 function openExport(kind, p5) {
+    if (!guardReportExport()) return;
     let dg = document.getElementById('expDlg'); if (!dg) { document.body.insertAdjacentHTML('beforeend', '<dialog id="expDlg" style="width:min(520px,94vw)"></dialog>'); dg = document.getElementById('expDlg') }
     const dep = getDepts().find(d => p5.some(x => AR(x.bag).d === d)) || getDepts()[0]; EXP = { kind, p5, dept: dep, date: datesFor(p5, dep)[0] || today() };
     const sg = SHEStorage.getJSON('she_sign') || SIGN0;
-    dg.innerHTML = `<h3 style="margin:0 0 4px">${kind === 'excel' ? '⬇ Export Excel' : '🖨 Export PDF'} — Hasil Temuan</h3><p style="margin:0 0 6px;color:var(--mut);font-size:12.5px">Laporan untuk <b>satu departemen</b> pada <b>satu tanggal</b> inspeksi.</p>
+    dg.innerHTML = `<h3 style="margin:0 0 4px">${kind === 'excel' ? '⬇ Export Excel' : '🖨 Export PDF'} — Hasil Temuan</h3><p style="margin:0 0 6px;color:var(--mut);font-size:12.5px">Unduh satu <b>departemen</b> pada <b>satu tanggal</b> inspeksi. Semua bagian departemen akan masuk dalam satu file, ${kind === 'excel' ? 'masing-masing pada sheet tersendiri' : 'masing-masing pada halaman tersendiri'}.</p>
  <div class="grid g2" style="gap:10px"><div><label>Departemen</label><select id="exDept" onchange="expSet('dept',this.value)">${deptOpts(dep)}</select></div><div><label>Tanggal inspeksi</label><input type="date" id="exDate" value="${EXP.date}" onchange="expSet('date',this.value)"></div></div>
  <div id="exInfo" style="margin:10px 0 0;font-size:12.5px"></div>
  <div class="grid g2" style="gap:10px"><div><label>Dibuat oleh (nama)</label><input id="exN1" value="${esc(sg.n1)}"></div><div><label>Jabatan</label><input id="exJ1" value="${esc(sg.j1)}"></div><div><label>Menyetujui (nama)</label><input id="exN2" value="${esc(sg.n2)}"></div><div><label>Jabatan</label><input id="exJ2" value="${esc(sg.j2)}"></div></div>
@@ -157,6 +383,7 @@ function expInfo() {
     document.getElementById('exInfo').innerHTML = (D.bags.length ? `<span style="color:#0c7a55">✔ ${D.bags.length} bagian diinspeksi (${D.bags.map(b => esc(b.b)).join(', ')}) · ${tm} temuan</span>` : `<span style="color:var(--bad)">⚠ Tidak ada inspeksi ${esc(EXP.dept)} pada tanggal ini.</span>`) + (ds.length ? `<div style="margin-top:6px;color:var(--mut)">Tanggal tersedia: ${ds.map(d => `<button class="btn g s" style="margin:2px" onclick="expSet('date','${d}');document.getElementById('exDate').value='${d}'">${dShort(d)}</button>`).join('')}</div>` : '<div style="margin-top:6px;color:var(--mut)">Belum ada data inspeksi untuk departemen ini.</div>')
 }
 async function expGo() {
+    if (!guardReportExport()) return;
     const sg = { n1: exN1.value, j1: exJ1.value, n2: exN2.value, j2: exJ2.value };
     try { SHEStorage.setJSON('she_sign', sg) } catch (e) { console.error('Tanda tangan laporan tidak tersimpan.', e); alert('Tanda tangan laporan tidak tersimpan. Proses export tetap dilanjutkan.') }
     const D = dayData(EXP.p5, EXP.date, EXP.dept); if (!D.bags.length) return alert(`Tidak ada inspeksi ${EXP.dept} pada ${dLong(EXP.date)}.`);

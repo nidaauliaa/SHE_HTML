@@ -56,6 +56,7 @@
         let tab = 'dash', month = '', dept = getDepts(db)[0], picAreaDepartment = '', fl = { from: '', to: '', dept: '', bag: '' }, Q = flat(F.tree);
         const T = { dash: 'Dashboard', new: 'Inspeksi Baru', hist: 'Riwayat', find: 'Temuan', pic: 'PIC Area', form: 'Kelola Form' }, ng = F.scale === 'ng', K = ng ? 100 : 1;
         const areas = () => getAreas(db), departments = () => getDepts(db);
+        const mayExportReports = () => canExportReports(me(), db);
         const L0 = () => db.inspections.filter(x => x.formId === F.id && canViewData(me(), x, F.id, db)), months = () => [...new Set(L0().map(x => x.date.slice(0, 7)))].sort();
         const POIN = () => [...new Set(Q.map(i => i.path[0] || 'Umum'))], clone = o => JSON.parse(JSON.stringify(o));
         const cc = v => 'c' + Math.max(1, Math.min(5, Math.round(v))), cell = z => z == null ? '-' : ng ? Math.round(z) + '%' : z.toFixed(1);
@@ -65,66 +66,222 @@
                 .map(x => ({ ...x, s: calcG(F, x.answers || {}) }))
                 .sort((a, b) => b.date.localeCompare(a.date));
         }
+        function moduleReportData(records) {
+            const recordDepartments = [...new Set(records.map(record => AR(record.bag).d))],
+                departmentOrder = departments(),
+                reportDepartments = recordDepartments.sort((left, right) => {
+                    const leftIndex = departmentOrder.indexOf(left), rightIndex = departmentOrder.indexOf(right);
+                    return (leftIndex < 0 ? departmentOrder.length : leftIndex) -
+                        (rightIndex < 0 ? departmentOrder.length : rightIndex) || left.localeCompare(right);
+                }),
+                points = POIN(),
+                scores = reportDepartments.map(department => {
+                    const deptRecords = records.filter(record => AR(record.bag).d === department);
+                    return points.map(point => mean(deptRecords.map(record => record.s.groups[point]).filter(value => value != null)));
+                }),
+                pointAverages = points.map((_, index) => mean(scores.map(values => values[index]).filter(value => value != null))),
+                departmentAverages = scores.map(values => mean(values.filter(value => value != null))),
+                findings = reportDepartments.map(department => {
+                    const items = records.filter(record => AR(record.bag).d === department).flatMap(record => record.tm || []),
+                        completed = items.filter(item => ['selesai', 'terverifikasi'].includes(item.status)).length;
+                    return { department, total: items.length, completed, rate: items.length ? completed / items.length : 0 };
+                });
+            return {
+                departments: reportDepartments,
+                points,
+                scores,
+                pointAverages,
+                departmentAverages,
+                overallAverage: mean(departmentAverages.filter(value => value != null)),
+                findings
+            };
+        }
+        const moduleReportColors = ['5B9BD5', 'ED7D31', 'A5A5A5', 'FFC000', '70AD47', '7030A0', '00B0F0', 'C00000'];
+        const moduleScoreText = value => value == null ? '-' : ng ? `${Math.round(value * 100)}%` : value.toFixed(2);
+        const moduleReportSignatures = () => SHEStorage.getJSON('she_sign') || {
+            n1: 'Aditya Saputra', j1: 'SPV SHE', n2: '...............', j2: 'SPV/ Leader Dept.'
+        };
         function moduleExportExcel() {
+            if (!mayExportReports()) return alert('Akses ditolak');
             const records = moduleExportRecords();
             if (!records.length) return alert('Tidak ada data inspeksi untuk periode ini.');
             if (typeof XL === 'undefined') return alert('Fitur Excel tidak tersedia karena komponen ekspor gagal dimuat.');
-            const head = { font: { b: 1, color: 'FFFFFF' }, fill: '315B9D', al: { h: 'center', v: 'center', wrap: 1 } },
+            const D = moduleReportData(records), period = month ? ML(month) : 'Semua Periode',
+                reportName = F.name.replace(/[\\/:*?"<>|]/g, '-'),
+                reportSheet = XL.Sheet('Rekap Nilai', { zoom: 80, grid: false, fit: 'page', orientation: 'landscape' }),
+                answerSheet = XL.Sheet('Jawaban', { fit: 'width' }),
+                findingSheet = XL.Sheet('Temuan', { fit: 'width' }),
                 border = { l: 'thin', r: 'thin', t: 'thin', b: 'thin' },
-                sheet = (name, headers) => {
-                    const sh = XL.Sheet(name, { fit: 'width' });
-                    headers.forEach((value, i) => { sh.set(0, i, value, { ...head, bd: border }); sh.colW(i, i === 0 ? 14 : 22) });
-                    return sh;
-                },
-                inspections = sheet('Inspeksi', ['Tanggal', 'Departemen', 'Area', 'Inspektur', ...POIN(), 'Nilai Akhir', 'Jumlah Temuan']),
-                answers = sheet('Jawaban', ['Tanggal', 'Departemen', 'Area', 'Inspektur', 'Poin', 'Pernyataan', 'Hasil']),
-                findings = sheet('Temuan', ['Tanggal', 'Departemen', 'Area', 'Inspektur', 'Poin', 'Temuan', 'Keterangan', 'Perbaikan', 'PIC', 'Jatuh Tempo', 'Status', 'Foto']);
+                center = { h: 'center', v: 'center' },
+                tableHead = { font: { sz: 12, b: 1 }, al: center, bd: border, fill: 'D9E5F5' },
+                numberCell = { font: { sz: 12 }, al: center, bd: border, fmt: ng ? '0%' : '0.00' },
+                averageCell = { ...numberCell, font: { sz: 12, b: 1 } },
+                headerRow = 6, dataStart = headerRow + 1,
+                averageRow = dataStart + D.points.length,
+                averageCol = 2 + D.departments.length,
+                summaryStart = averageCol + 2,
+                summaryEnd = summaryStart + 3,
+                lastColumn = summaryEnd,
+                col = XL.col,
+                signatures = moduleReportSignatures();
+            reportSheet.colW(0, 5).colW(1, 28);
+            D.departments.forEach((_, index) => reportSheet.colW(2 + index, 17));
+            reportSheet.colW(averageCol, 14);
+            reportSheet.colW(summaryStart, 20).colW(summaryStart + 1, 13).colW(summaryStart + 2, 15).colW(summaryStart + 3, 12);
+            const titleStyle = { font: { sz: 18, b: 1 }, al: center };
+            reportSheet.set(1, 0, `LAPORAN INSPEKSI ${F.name.toUpperCase()}`, titleStyle).merge(1, 0, 2, lastColumn);
+            reportSheet.set(3, 0, 'Area').set(3, 2, ': KAROSERI MAJ');
+            reportSheet.set(4, 0, 'Periode').set(4, 2, `: ${period}`);
+            reportSheet.set(5, 0, 'Skala').set(5, 2, ng ? ': Good / Not Good (%)' : ': Nilai 1–5');
+
+            ['NO', 'POIN PENILAIAN'].forEach((value, index) => reportSheet.set(headerRow, index, value, tableHead));
+            D.departments.forEach((department, index) => reportSheet.set(headerRow, 2 + index, department, tableHead));
+            reportSheet.set(headerRow, averageCol, 'RATA-RATA', tableHead);
+            D.points.forEach((point, index) => {
+                const row = dataStart + index, excelRow = row + 1, firstDeptCol = col(2),
+                    lastDeptCol = col(averageCol - 1);
+                reportSheet.set(row, 0, index + 1, tableHead);
+                reportSheet.set(row, 1, point, { ...tableHead, al: { h: 'left', v: 'center', wrap: 1 } });
+                D.departments.forEach((_, deptIndex) => reportSheet.set(row, 2 + deptIndex, D.scores[deptIndex][index], numberCell));
+                reportSheet.set(row, averageCol, D.pointAverages[index], averageCell,
+                    D.departments.length ? `IFERROR(AVERAGE(${firstDeptCol}${excelRow}:${lastDeptCol}${excelRow}),"")` : '');
+            });
+            reportSheet.set(averageRow, 0, 'RATA-RATA', tableHead).merge(averageRow, 0, averageRow, 1);
+            D.departments.forEach((_, index) => {
+                const letter = col(2 + index);
+                reportSheet.set(averageRow, 2 + index, D.departmentAverages[index], averageCell,
+                    D.points.length ? `IFERROR(AVERAGE(${letter}${dataStart + 1}:${letter}${averageRow}),"")` : '');
+            });
+            reportSheet.set(averageRow, averageCol, D.overallAverage, averageCell);
+
+            ['DEPARTEMEN', 'TEMUAN', 'FOLLOW UP', '%'].forEach((value, index) =>
+                reportSheet.set(headerRow, summaryStart + index, value, tableHead));
+            D.findings.forEach((item, index) => {
+                const row = dataStart + index, excelRow = row + 1,
+                    summaryStyle = { font: { sz: 12 }, al: center, bd: border };
+                reportSheet.set(row, summaryStart, item.department, { ...summaryStyle, al: { h: 'left', v: 'center' } });
+                reportSheet.set(row, summaryStart + 1, item.total, summaryStyle);
+                reportSheet.set(row, summaryStart + 2, item.completed, summaryStyle);
+                reportSheet.set(row, summaryStart + 3, item.rate, { ...summaryStyle, fmt: '0%' },
+                    `IFERROR(${col(summaryStart + 2)}${excelRow}/${col(summaryStart + 1)}${excelRow},0)`);
+            });
+
+            const chartRow = Math.max(averageRow, dataStart + D.findings.length) + 2;
+            let chartWidth = 0;
+            for (let column = 0; column <= lastColumn; column++) chartWidth += reportSheet.colPx(column);
+            if (D.points.length && D.departments.length) {
+                reportSheet.chart({
+                    sheet: 'Rekap Nilai',
+                    catCol: 'B',
+                    r1: dataStart + 1,
+                    r2: averageRow,
+                    hr: headerRow + 1,
+                    cats: D.points,
+                    title: `${F.name} · ${period}`,
+                    series: D.departments.map((department, index) => ({
+                        col: col(2 + index), name: department, vals: D.scores[index],
+                        color: moduleReportColors[index % moduleReportColors.length]
+                    }))
+                }, 24, reportSheet.topPx(chartRow) + 4, Math.max(560, chartWidth - 24), 360);
+            }
+            const signatureRow = chartRow + 22;
+            reportSheet.set(signatureRow, 0, 'Dibuat oleh,').set(signatureRow, Math.max(2, averageCol - 1), 'Menyetujui,');
+            reportSheet.rowH(signatureRow + 1, 24);
+            reportSheet.set(signatureRow + 3, 0, signatures.n1, { font: { b: 1, u: 1 } })
+                .style(signatureRow + 3, 1, { font: { b: 1, u: 1 } })
+                .set(signatureRow + 3, Math.max(2, averageCol - 1), signatures.n2, { font: { u: 1 } })
+                .set(signatureRow + 4, 0, signatures.j1)
+                .set(signatureRow + 4, Math.max(2, averageCol - 1), signatures.j2);
+            reportSheet.printArea = `$A$2:$${col(lastColumn)}$${signatureRow + 5}`;
+            const answerHeaders = ['Tanggal', 'Departemen', 'Area', 'Inspektur', 'Poin', 'Pernyataan', 'Hasil'],
+                findingHeaders = ['Tanggal', 'Departemen', 'Area', 'Inspektur', 'Poin', 'Temuan', 'Keterangan', 'Perbaikan', 'PIC', 'Jatuh Tempo', 'Status', 'Foto'];
+            answerHeaders.forEach((value, index) => answerSheet.set(0, index, value, tableHead));
+            findingHeaders.forEach((value, index) => findingSheet.set(0, index, value, tableHead));
             let answerRow = 1, findingRow = 1;
-            records.forEach((record, row) => {
-                const area = AR(record.bag), scores = calcG(F, record.answers || {});
-                const values = [record.date, area.d, area.b, record.by, ...POIN().map(point => scores.groups[point] == null ? '-' : scores.groups[point] * K), scores.overall == null ? '-' : scores.overall * K, (record.tm || []).length];
-                values.forEach((value, column) => inspections.set(row + 1, column, value, { bd: border }));
+            records.forEach(record => {
+                const area = AR(record.bag);
                 Q.forEach(question => {
                     const value = (record.answers || {})[question.id];
                     if (value == null) return;
                     const result = ng ? (value === 'G' ? 'Good' : value === 'NG' ? 'Not Good' : String(value)) : value;
                     [record.date, area.d, area.b, record.by, question.path.join(' › ') || 'Umum', question.t, result]
-                        .forEach((item, column) => answers.set(answerRow, column, item, { bd: border }));
+                        .forEach((item, index) => answerSheet.set(answerRow, index, item, { bd: border }));
                     answerRow++;
                 });
                 (record.tm || []).forEach(finding => {
-                    [record.date, area.d, area.b, record.by, finding.r, finding.q, finding.ket, finding.perb, finding.pic, finding.due, FINDING_STATUS_LABEL[finding.status] || finding.status, tmPhotos(finding).length]
-                        .forEach((item, column) => findings.set(findingRow, column, item || '', { bd: border }));
+                    [record.date, area.d, area.b, record.by, finding.r, finding.q, finding.ket, finding.perb, finding.pic,
+                        finding.due, FINDING_STATUS_LABEL[finding.status] || finding.status, tmPhotos(finding).length]
+                        .forEach((item, index) => findingSheet.set(findingRow, index, item || '', { bd: border }));
                     findingRow++;
                 });
             });
-            XL.download(`${F.name.replace(/[\\/:*?"<>|]/g, '-')} - ${month || 'Semua Periode'}.xlsx`, { sheets: [inspections, answers, findings] });
+            XL.download(`${reportName} - ${month || 'Semua Periode'}.xlsx`, {
+                sheets: [reportSheet, answerSheet, findingSheet]
+            });
         }
         function moduleExportPdf() {
+            if (!mayExportReports()) return alert('Akses ditolak');
             const records = moduleExportRecords();
             if (!records.length) return alert('Tidak ada data inspeksi untuk periode ini.');
             const printWindow = window.open('', '_blank');
             if (!printWindow) return alert('Jendela PDF diblokir browser. Izinkan pop-up untuk mengunduh PDF.');
-            const escCell = value => esc(value == null || value === '' ? '-' : value),
-                scoreHeaders = POIN().map(point => `<th>${escCell(point)}</th>`).join(''),
+            const D = moduleReportData(records), signatures = moduleReportSignatures(),
+                escCell = value => esc(value == null || value === '' ? '-' : value),
+                period = month ? ML(month) : 'Semua Periode',
+                scoreHeaders = D.departments.map(department => `<th>${escCell(department)}</th>`).join(''),
+                scoreRows = D.points.map((point, index) => `<tr><td class="c">${index + 1}</td><td class="l">${escCell(point)}</td>${D.departments.map((_, deptIndex) => `<td>${moduleScoreText(D.scores[deptIndex][index])}</td>`).join('')}<td><b>${moduleScoreText(D.pointAverages[index])}</b></td></tr>`).join(''),
+                scoreAverages = D.departments.map((_, index) => `<td>${moduleScoreText(D.departmentAverages[index])}</td>`).join(''),
+                findingRows = D.findings.map(item => `<tr><td>${escCell(item.department)}</td><td>${item.total}</td><td>${item.completed}</td><td>${Math.round(item.rate * 100)}%</td></tr>`).join(''),
                 inspectionRows = records.map(record => {
-                    const area = AR(record.bag), scores = calcG(F, record.answers || {});
-                    return `<tr><td>${escCell(record.date)}</td><td>${escCell(area.d)}</td><td>${escCell(area.b)}</td><td>${escCell(record.by)}</td>${POIN().map(point => `<td>${scores.groups[point] == null ? '-' : escCell(cell(scores.groups[point] * K))}</td>`).join('')}<td>${escCell(cell(scores.overall == null ? null : scores.overall * K))}</td><td>${(record.tm || []).length}</td></tr>`;
+                    const area = AR(record.bag);
+                    return `<tr><td>${escCell(record.date)}</td><td>${escCell(area.d)}</td><td>${escCell(area.b)}</td><td>${escCell(record.by)}</td>${D.points.map(point => `<td>${moduleScoreText(record.s.groups[point])}</td>`).join('')}<td>${moduleScoreText(record.s.overall)}</td><td>${(record.tm || []).length}</td></tr>`;
                 }).join(''),
-                findingRows = records.flatMap(record => (record.tm || []).map(finding => {
+                detailFindingRows = records.flatMap(record => (record.tm || []).map(finding => {
                     const area = AR(record.bag),
-                        photos = [...tmPhotos(finding), ...tmUpdatePhotos(finding)].map(src => `<img src="${esc(src)}" alt="Foto temuan">`).join('');
+                        photos = [...tmPhotos(finding), ...tmUpdatePhotos(finding)]
+                            .map(src => `<img src="${esc(src)}" alt="Foto temuan">`).join('');
                     return `<tr><td>${escCell(record.date)}</td><td>${escCell(area.d)} / ${escCell(area.b)}</td><td>${escCell(finding.r)}</td><td>${escCell(finding.q)}</td><td>${escCell(finding.ket)}</td><td>${escCell(finding.perb)}</td><td>${escCell(finding.pic)}</td><td>${escCell(finding.due)}</td><td>${escCell(FINDING_STATUS_LABEL[finding.status] || finding.status)}</td><td class="photos">${photos || '-'}</td></tr>`;
                 })).join(''),
-                title = esc(F.name), period = esc(month ? ML(month) : 'Semua periode');
+                chartSeries = D.departments.map((department, index) => ({
+                    name: department,
+                    color: '#' + moduleReportColors[index % moduleReportColors.length],
+                    values: D.scores[index]
+                })),
+                chartOptions = ng
+                    ? { max: 1, step: 0.25, fmt: value => `${Math.round(value * 100)}%`, yfmt: value => `${Math.round(value * 100)}%` }
+                    : { max: 5, step: 1, fmt: value => value.toFixed(1) },
+                chart = D.points.length && D.departments.length
+                    ? vbar(D.points, chartSeries, { ...chartOptions, width: 900, height: 320 })
+                    : '<p>Tidak ada nilai untuk divisualisasikan.</p>';
             printWindow.document.open();
-            printWindow.document.write(`<!doctype html><html lang="id"><head><meta charset="utf-8"><title>${title} - ${period}</title><style>
-                body{font:12px Arial,sans-serif;color:#1f2937;margin:24px}h1{font-size:20px;margin:0 0 6px}h2{font-size:15px;margin:24px 0 8px}.meta{color:#64748b;margin:0 0 18px}
-                table{width:100%;border-collapse:collapse;margin-bottom:16px}th,td{border:1px solid #cbd5e1;padding:6px;text-align:left;vertical-align:top}th{background:#eaf1ff}tr{break-inside:avoid}.photos img{max-width:90px;max-height:70px;object-fit:contain;margin:2px}
-                @page{size:landscape;margin:12mm}@media print{body{margin:0}}
-            </style></head><body><h1>${title}</h1><p class="meta">Laporan inspeksi · Periode ${period} · ${records.length} inspeksi</p>
-            <h2>Ringkasan Nilai Inspeksi</h2><table><thead><tr><th>Tanggal</th><th>Departemen</th><th>Area</th><th>Inspektur</th>${scoreHeaders}<th>Nilai Akhir</th><th>Temuan</th></tr></thead><tbody>${inspectionRows}</tbody></table>
-            <h2>Detail Temuan &amp; Follow-up</h2><table><thead><tr><th>Tanggal</th><th>Area</th><th>Poin</th><th>Pernyataan</th><th>Keterangan</th><th>Perbaikan</th><th>PIC</th><th>Jatuh Tempo</th><th>Status</th><th>Foto</th></tr></thead><tbody>${findingRows || `<tr><td colspan="10">Tidak ada temuan pada periode ini.</td></tr>`}</tbody></table></body></html>`);
+            printWindow.document.write(`<!doctype html><html lang="id"><head><meta charset="utf-8"><title>${escCell(F.name)} - ${escCell(period)}</title><style>
+                *{box-sizing:border-box}body{font:11px Arial,sans-serif;color:#111;margin:0}.pr{font-family:"Times New Roman",serif;color:#000;font-size:11px}
+                h1{font-size:20px;margin:0 0 6px}.c{text-align:center}.l{text-align:left!important}.meta{text-align:right;font-size:12px;font-weight:700;margin:4px 0 10px}
+                h2{font-size:14px;margin:16px 0 6px}.pr table{width:100%;border-collapse:collapse}.pr th,.pr td{border:1px solid #222;padding:5px;text-align:center;vertical-align:middle}
+                .pr th{font-weight:700;background:#e8eef8}.pr .summary td:first-child{text-align:left}.pr .average td{font-weight:700;background:#f2f5fa}
+                .chs{text-align:center;margin:10px 0}.chs svg{width:100%!important;min-width:0!important;height:auto}.leg{display:flex;justify-content:center;flex-wrap:wrap;gap:12px;margin:6px}.leg span{display:inline-flex;align-items:center;gap:4px}.leg i{width:10px;height:10px;display:inline-block}
+                .sig{display:flex;justify-content:space-between;margin:18px 70px 0;font-size:11px;break-inside:avoid}.sig .sp{height:34px}.sig .nm{font-weight:700}
+                .pb{page-break-before:always}.detail{font-family:Arial,sans-serif}.detail table{font-size:9px;table-layout:fixed}.detail th,.detail td{overflow-wrap:anywhere;padding:4px}.photos img{max-width:70px;max-height:55px;object-fit:contain}
+                tr{break-inside:avoid}@page{size:A4 landscape;margin:10mm}@media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+            </style></head><body><main class="pr">
+                <h1 class="c">LAPORAN INSPEKSI ${escCell(F.name).toUpperCase()}</h1>
+                <div class="meta">Area : KAROSERI MAJ<br>Periode : ${escCell(period)} · ${records.length} inspeksi</div>
+                <h2>Rekap Nilai per Poin dan Departemen</h2>
+                <table class="summary"><thead><tr><th>No</th><th>Poin Penilaian</th>${scoreHeaders}<th>Rata-rata</th></tr></thead><tbody>
+                    ${scoreRows || `<tr><td colspan="${D.departments.length + 3}">Belum ada poin penilaian.</td></tr>`}
+                    <tr class="average"><td colspan="2">RATA-RATA</td>${scoreAverages}<td>${moduleScoreText(D.overallAverage)}</td></tr>
+                </tbody></table>
+                <h2>Grafik Nilai Inspeksi</h2><div class="chs">${chart}</div>
+                <h2>Rekap Temuan dan Tindak Lanjut</h2>
+                <table><thead><tr><th>Departemen</th><th>Temuan</th><th>Follow-up Selesai</th><th>% Selesai</th></tr></thead><tbody>${findingRows}</tbody></table>
+                <div class="sig"><div><div>Dibuat oleh,</div><div class="sp"></div><div class="nm"><u>${escCell(signatures.n1)}</u></div><div>${escCell(signatures.j1)}</div></div><div><div>Menyetujui,</div><div class="sp"></div><div class="nm"><u>${escCell(signatures.n2)}</u></div><div>${escCell(signatures.j2)}</div></div></div>
+            </main><main class="pr detail pb">
+                <h1 class="c">DETAIL INSPEKSI · ${escCell(F.name).toUpperCase()}</h1>
+                <div class="meta">Periode : ${escCell(period)}</div>
+                <table><thead><tr><th>Tanggal</th><th>Departemen</th><th>Bagian</th><th>Inspektur</th>${D.points.map(point => `<th>${escCell(point)}</th>`).join('')}<th>Nilai Akhir</th><th>Temuan</th></tr></thead><tbody>${inspectionRows}</tbody></table>
+                <h2>Detail Temuan &amp; Follow-up</h2>
+                <table><thead><tr><th>Tanggal</th><th>Area</th><th>Poin</th><th>Pernyataan</th><th>Keterangan</th><th>Perbaikan</th><th>PIC</th><th>Jatuh Tempo</th><th>Status</th><th>Foto</th></tr></thead><tbody>${detailFindingRows || '<tr><td colspan="10">Tidak ada temuan pada periode ini.</td></tr>'}</tbody></table>
+            </main></body></html>`);
             printWindow.document.close();
             const printWhenReady = () => {
                 const images = [...printWindow.document.images];
@@ -162,6 +319,7 @@
  </div>
  <div class="grid g2"><div class="card"><h3 style="margin:0 0 12px 0;font-size:14px;font-weight:700">Tabel nilai per Departemen</h3><div class="tw"><table><tr><th>No</th><th>Poin</th>${depts.map(d => `<th><i class="dot" style="background:${deptColor(d)}"></i>${esc(d)}</th>`).join('')}<th>AVG</th></tr>${[...P, 'RATA-RATA'].map((c, i) => { const vs = D.map(d => d[i]); return `<tr style="${i == P.length ? 'font-weight:700' : ''}"><td>${i < P.length ? i + 1 : ''}</td><td>${esc(c)}</td>${vs.map((z, j) => `<td style="border-left:2px solid ${deptColor(depts[j])}">${cell(z)}</td>`).join('')}<td><b>${cell(mean(vs.filter(z => z != null)))}</b></td></tr>` }).join('')}</table></div></div>
  <div class="card"><h3 style="margin:0 0 12px 0;font-size:14px;font-weight:700">Temuan & Follow-up per Departemen</h3><div class="tw"><table><tr><th>Departemen</th><th>Temuan</th><th>Selesai</th><th>%</th><th>Overdue</th></tr>${depts.map(d => { const color = deptColor(d), t = L.filter(x => AR(x.bag).d === d).flatMap(x => x.tm || []), c = t.filter(z => ['selesai', 'terverifikasi'].includes(z.status)).length; return `<tr><td style="border-left:3px solid ${color}"><i class="dot" style="background:${color}"></i>${esc(d)}</td><td>${t.length}</td><td>${c}</td><td>${t.length ? Math.round(c / t.length * 100) + '%' : '-'}</td><td class="${t.some(od) ? 'late' : ''}">${t.filter(od).length}</td></tr>` }).join('')}</table></div></div></div>`
+            if (!mayExportReports()) v.querySelector('.module-export-actions').remove();
         }
         // ---------- riwayat
         function hist() {

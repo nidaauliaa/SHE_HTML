@@ -385,9 +385,9 @@
   <script src="../js/permissions.js"></script>
   <script src="../js/store.js"></script>
   <script src="../js/patrol-config.js"></script>
-  <script src="../js/ui.js"></script>
+  <script src="../js/ui.js?v=20261209"></script>
   <script src="../js/xlsx-lite.js"></script>
-  <script src="../js/report.js"></script>
+  <script src="../js/report.js?v=20261209"></script>
   <script>
     if (!guard() || !guardModule('patrol5r')) throw new Error('Akses ditolak');
     let db = load();
@@ -470,7 +470,7 @@
             <option value="">Semua periode</option>
             ${months().map(m => `<option value="${m}" ${m === month ? 'selected' : ''}>${ML(m)}</option>`).join('')}
           </select>
-          <span style="margin-left:auto;display:flex;gap:8px"><button class="btn patrol-export-btn" onclick="openExport('excel',patrolRecords())"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v3h14v-3"/></svg>Excel</button><button class="btn patrol-export-btn" onclick="openExport('pdf',patrolRecords())"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v7H6zM18 12h.01"/></svg>PDF</button></span>
+          ${canExportReports(me(), db) ? `<span style="margin-left:auto;display:flex;gap:8px"><button class="btn patrol-export-btn" onclick="openInspectionExport('excel',patrolRecords())" title="Unduh hasil inspeksi berdasarkan departemen atau semua departemen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v3h14v-3"/></svg>Hasil Excel</button><button class="btn patrol-export-btn" onclick="openInspectionExport('pdf',patrolRecords())" title="Unduh hasil inspeksi berdasarkan departemen atau semua departemen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v7H6zM18 12h.01"/></svg>Hasil PDF</button></span>` : ''}
         </div>
         
         <div class="grid g5" style="margin-bottom:14px">
@@ -877,7 +877,7 @@
 
     // ---------- temuan
     function find() {
-      temuanTab({ moduleId: 'patrol5r', el: v, get: () => patrolRecords().flatMap(x => x.tm.map(t => ({ x, t }))), grp: '5R', results: x => R5.map(r => ({ label: r, value: f1(rAvg(x, r)) })), data: db, areas: patrolAreas(), save: () => save(db), redo: find });
+      temuanTab({ moduleId: 'patrol5r', el: v, get: () => patrolRecords().flatMap(x => x.tm.map(t => ({ x, t }))), grp: '5R', results: x => R5.map(r => ({ label: r, value: f1(rAvg(x, r)) })), data: db, areas: patrolAreas(), save: () => save(db), redo: find, exportFindings: canExportReports(me(), db) ? () => openExport('excel', patrolRecords()) : null, exportFindingsPdf: canExportReports(me(), db) ? () => openExport('pdf', patrolRecords()) : null });
     }
 
     // ---------- jadwal patroli tahunan (admin dapat mengubah tahun & personil)
@@ -945,7 +945,7 @@
       if (!eg) eg = clone(TPL[ek].g);
       v.innerHTML = `<div class="card"><label style="margin-top:0">Pilih form penilaian yang diedit</label>
         <div class="seg">${Object.keys(TPL).map(k => `<button class="${k === ek ? 'on' : ''}" onclick="kpick('${k}')">${FN[k]}<small>${getAreas(db).filter(a => a.f === k).length} bagian</small></button>`).join('')}</div>
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn g s" onclick="addPatrolDivision()">+ Tambah Divisi</button><span style="font-size:12px;color:var(--mut)">Template baru menyalin pertanyaan dari form yang sedang dipilih.</span></div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn g s" onclick="addPatrolDivision()">+ Tambah Divisi</button>${Object.prototype.hasOwnProperty.call(db.patrolFormNames || {}, ek) ? '<button class="btn r s" onclick="deletePatrolDivision()">Hapus Form Penilaian</button>' : ''}<span style="font-size:12px;color:var(--mut)">Template baru menyalin pertanyaan dari form yang sedang dipilih.</span></div>
         <p style="margin:10px 0 0;color:var(--mut);font-size:12.5px">Dipakai oleh: ${getAreas(db).filter(a => a.f === ek).map(a => a.d + ' › ' + a.b).join(', ')}</p>
         <div style="display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap;margin-top:12px"><div style="flex:1;min-width:220px"><label for="patrolDivisionArea">Tambahkan bagian ke ${esc(FN[ek])}</label><select id="patrolDivisionArea"><option value="">Pilih bagian</option>${getAreas(db).filter(area => area.f !== ek).map(area => `<option value="${esc(area.id)}">${esc(area.d)} · ${esc(area.b)}${FN[area.f] ? ` (saat ini: ${esc(FN[area.f])})` : ''}</option>`).join('')}</select></div><button class="btn g s" onclick="assignPatrolDivision()">Terapkan ke bagian</button></div>
         <p style="margin:6px 0 0;color:var(--mut);font-size:12.5px">Ubah, tambah, hapus, atau urutkan pernyataan di tiap kategori. Perubahan berlaku untuk patroli berikutnya; riwayat lama tidak berubah. Enam kategori (Ringkas–K3) tetap, minimal 1 pertanyaan per kategori.</p></div>`
@@ -980,6 +980,39 @@
       }
       ek = key;
       eg = clone(questions);
+      dr = null;
+      kform();
+    }
+    function deletePatrolDivision() {
+      if (!isAdmin()) return alert('Akses ditolak');
+      if (!Object.prototype.hasOwnProperty.call(db.patrolFormNames || {}, ek)) return alert('Form bawaan tidak dapat dihapus.');
+      if (dirty() && !confirm('Perubahan yang belum disimpan akan hilang. Lanjutkan menghapus form?')) return;
+      if (getAreas(db).some(area => area.f === ek)) return alert('Form masih digunakan oleh bagian. Pindahkan bagian tersebut ke form lain sebelum menghapus.');
+      if ((db.p5 || []).some(record => record.form === ek)) return alert('Form sudah digunakan pada riwayat patroli dan tidak dapat dihapus agar data lama tetap terjaga.');
+      if (!confirm(`Hapus form "${FN[ek]}" beserta pertanyaannya? Tindakan ini tidak dapat dibatalkan.`)) return;
+
+      const key = ek, previous = {
+        name: db.patrolFormNames[key],
+        hasTpl: !!db.tpl && Object.prototype.hasOwnProperty.call(db.tpl, key),
+        tpl: db.tpl && db.tpl[key],
+        hasDefaults: !!db.tplDefaults && Object.prototype.hasOwnProperty.call(db.tplDefaults, key),
+        defaults: db.tplDefaults && db.tplDefaults[key]
+      };
+      delete db.patrolFormNames[key];
+      if (db.tpl) delete db.tpl[key];
+      if (db.tplDefaults) delete db.tplDefaults[key];
+      if (!save(db)) {
+        db.patrolFormNames[key] = previous.name;
+        if (previous.hasTpl) db.tpl[key] = previous.tpl;
+        if (previous.hasDefaults) db.tplDefaults[key] = previous.defaults;
+        return;
+      }
+
+      delete TPL[key];
+      delete TPL0[key];
+      delete FN[key];
+      ek = 'umum';
+      eg = null;
       dr = null;
       kform();
     }
