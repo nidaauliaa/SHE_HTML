@@ -41,6 +41,18 @@
         .user-dialog-actions { position: sticky; bottom: -22px; background: var(--card, #fff); padding: 14px 0 2px; margin-top: 18px; border-top: 1px solid var(--bd, #dfe4ec); }
         .user-dialog-actions .btn { min-width: 92px; min-height: 44px; }
         .user-access { color: var(--mut, #6b7a90); white-space: nowrap; }
+        .import-dialog { width:min(820px,94vw); }
+        .import-layout { display:grid; gap:14px; }
+        .import-template-card { display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 16px;border:1px solid #d9e6f8;border-radius:12px;background:#f3f8ff; }
+        .import-template-card b { display:block;color:var(--tx,#14213d); }
+        .import-template-card small,.import-help { display:block;margin-top:4px;color:var(--mut,#6b7a90);font-size:12px; }
+        .import-upload { padding:16px;border:1px dashed #aebbd0;border-radius:12px;background:#fafcff; }
+        .import-preview { max-height:260px;overflow:auto;border:1px solid var(--bd,#dfe4ec);border-radius:10px; }
+        .import-preview table { width:100%;border-collapse:collapse;font-size:12px; }
+        .import-preview th,.import-preview td { padding:8px 10px;border-bottom:1px solid var(--bd,#dfe4ec);text-align:left;vertical-align:top; }
+        .import-preview th { position:sticky;top:0;background:#f3f6fb;color:#46556d; }
+        .import-state { padding:10px 12px;border-radius:9px;background:#f4f6f9;color:#53627a;font-size:12px; }
+        .import-state.error { background:#fff0ef;color:#a32d2d; }
         @media (max-width: 640px) {
             .users-heading, .users-toolbar { align-items: stretch; flex-direction: column; }
             .users-toolbar input { max-width: none; }
@@ -51,6 +63,7 @@
             .scope-group summary { min-height: 44px; }
             .scope-options label { min-height: 44px; align-items: center; }
             .user-dialog-actions { bottom: -22px; }
+            .import-template-card { align-items:stretch;flex-direction:column; }
         }
     </style>
 </head>
@@ -64,6 +77,7 @@
     <script src="../js/auth.js"></script>
     <script src="../js/permissions.js"></script>
     <script src="../js/store.js"></script>
+    <script src="../js/xlsx-lite.js"></script>
     <script>
         if (!guard() || !guardAdmin()) throw new Error('Akses ditolak');
         topbar('👥 Manajemen User', true);
@@ -74,6 +88,7 @@
         const adminCount = () => db.users.filter(isAdminAccount).length;
         const aparAreas = () => (SHEStorage.getJSON('she_apar_v1') || {}).areas || [];
         let editor = null;
+        let employeeImport = null;
         const emptyScope = () => ({ aparAreaIds: [], patrolAreaIds: [], picAreaIds: [] });
         const legacyModuleIds = user => CUSTOM_MODULE_ROLES.some(role => accountRoles(user).includes(role)) ? activeCustomModules(db).map(form => form.id) : [];
         const roleChecks = (selected, prefix) => ROLE_DEFINITIONS.map(role => `<label class="user-role-option"><input type="checkbox" class="${prefix}_role" value="${role.id}" ${selected.includes(role.id) ? 'checked' : ''} onchange="rolesChanged()"><span><b>${esc(role.label)}</b><small>${esc(role.description)}</small></span></label>`).join('');
@@ -89,9 +104,9 @@
 
         function renderUsers() {
             document.getElementById('tabContent').innerHTML = `<section class="card">
-                <div class="users-toolbar"><div><h3 style="margin:0">Daftar pengguna <span id="userCount" class="user-hint"></span></h3></div><button class="btn" onclick="openEditor()">+ Tambah pengguna</button></div>
+                <div class="users-toolbar"><div><h3 style="margin:0">Daftar pengguna <span id="userCount" class="user-hint"></span></h3></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn g" onclick="openEmployeeImport()">Import karyawan</button><button class="btn" onclick="openEditor()">+ Tambah pengguna</button></div></div>
                 <input id="userSearch" type="search" placeholder="Cari nama, username, atau peran" oninput="filterUsers()" style="margin-bottom:12px">
-                <div class="tw"><table><thead><tr><th>Pengguna</th><th>Peran</th><th>Bagian</th><th>Akses</th><th></th></tr></thead><tbody id="userRows"></tbody></table></div>
+                <div class="tw"><table><thead><tr><th>Pengguna</th><th>Peran</th><th>Bagian / PIC Area</th><th>Akses</th><th></th></tr></thead><tbody id="userRows"></tbody></table></div>
                 <p id="emptyUsers" class="user-hint" style="display:none;text-align:center;padding:18px">Tidak ada pengguna yang cocok.</p>
               </section>`;
             filterUsers();
@@ -99,17 +114,190 @@
 
         function filterUsers() {
             const query = (document.getElementById('userSearch')?.value || '').trim().toLowerCase();
-            const visible = db.users.filter(user => [user.username || user.nik, user.nama, user.divisi, ...accountRoles(user).map(role => ROLE_LABELS[role] || role)].join(' ').toLowerCase().includes(query));
+            const visible = db.users.filter(user => [user.username || user.nik, user.nama, user.divisi, user.picArea, ...accountRoles(user).map(role => ROLE_LABELS[role] || role)].join(' ').toLowerCase().includes(query));
             document.getElementById('userRows').innerHTML = visible.map(user => {
                 const roles = accountRoles(user), modules = moduleList().filter(module => canAccessModule(user, module.id, db));
                 const accessNames = modules.map(module => module.name).join(', ') || 'Tidak ada akses';
                 return `<tr><td><b>${esc(user.nama)}</b>${user.nik === me().nik ? ' <span class="chip">Anda</span>' : ''}<br><small>${esc(user.username || user.nik)}</small></td>
                   <td>${roles.map(role => `<span class="chip ${role === 'admin' ? 'c5' : ''}">${esc(ROLE_LABELS[role])}</span>`).join(' ') || '-'}</td>
-                  <td>${esc(user.divisi || '-')}</td><td><span class="user-access" title="${esc(accessNames)}">${modules.length} modul</span></td>
+                  <td>${esc(user.picArea || user.divisi || '-')}</td><td><span class="user-access" title="${esc(accessNames)}">${modules.length} modul</span></td>
                   <td style="white-space:nowrap"><button class="btn g s" onclick="ed('${esc(user.nik)}')">Atur</button> <button class="btn r s" aria-label="Hapus ${esc(user.nama)}" onclick="del('${esc(user.nik)}')">Hapus</button></td></tr>`;
             }).join('');
             document.getElementById('userCount').textContent = `(${visible.length}/${db.users.length})`;
             document.getElementById('emptyUsers').style.display = visible.length ? 'none' : 'block';
+        }
+
+        function downloadEmployeeTemplate() {
+            const sheet=XL.Sheet('Template Karyawan',{grid:true,orientation:'landscape',fit:'width'});
+            const border={l:'thin',r:'thin',t:'thin',b:'thin'};
+            const title={font:{n:'Arial',sz:16,b:true,color:'FFFFFF'},fill:'173B66',al:{h:'left',v:'center'},bd:border};
+            const instruction={font:{n:'Arial',sz:10,color:'40536D'},fill:'EAF1F8',al:{h:'left',v:'center'},bd:border};
+            const header={font:{n:'Arial',sz:11,b:true,color:'FFFFFF'},fill:'285A8E',al:{h:'center',v:'center'},bd:border};
+            sheet.colW(0,22).colW(1,34).colW(2,28);
+            sheet.set(0,0,'TEMPLATE IMPORT KARYAWAN',title).merge(0,0,0,2);
+            sheet.set(1,0,'Isi satu karyawan per baris. NIK dan Nama wajib diisi; PIC Area opsional.',instruction).merge(1,0,1,2);
+            ['NIK','Nama','PIC Area'].forEach((value,col)=>sheet.set(3,col,value,header));
+            sheet.rowH(0,32).rowH(1,24).rowH(2,9).rowH(3,28);
+            for(let row=4;row<104;row++){
+                const band=row%2?'F4F7FB':'FFFFFF';
+                sheet.rowH(row,22);
+                sheet.set(row,0,'',{font:{n:'Arial',sz:10},fill:band,al:{h:'left',v:'center'},bd:border,fmt:'@'});
+                sheet.set(row,1,'',{font:{n:'Arial',sz:10},fill:band,al:{h:'left',v:'center'},bd:border});
+                sheet.set(row,2,'',{font:{n:'Arial',sz:10},fill:band,al:{h:'left',v:'center'},bd:border});
+            }
+            XL.download('Template Import Karyawan.xlsx',{sheets:[sheet]});
+        }
+
+        function parseDelimited(text, delimiter) {
+            const rows=[];let row=[],value='',quoted=false;
+            for(let i=0;i<text.length;i++){
+                const ch=text[i];
+                if(quoted){
+                    if(ch==='"'&&text[i+1]==='"'){value+='"';i++;}
+                    else if(ch==='"')quoted=false;
+                    else value+=ch;
+                }else if(ch==='"')quoted=true;
+                else if(ch===delimiter){row.push(value);value='';}
+                else if(ch==='\n'||ch==='\r'){
+                    if(ch==='\r'&&text[i+1]==='\n')i++;
+                    row.push(value);rows.push(row);row=[];value='';
+                }else value+=ch;
+            }
+            if(value!==''||row.length){row.push(value);rows.push(row);}
+            return rows;
+        }
+
+        function columnIndex(reference) {
+            const letters=(String(reference||'').match(/^[A-Z]+/i)||[''])[0].toUpperCase();
+            return [...letters].reduce((total,letter)=>total*26+letter.charCodeAt(0)-64,0)-1;
+        }
+
+        async function readZipEntries(file) {
+            const bytes=new Uint8Array(await file.arrayBuffer()),view=new DataView(bytes.buffer);
+            const read32=offset=>view.getUint32(offset,true),read16=offset=>view.getUint16(offset,true);
+            let end=-1;
+            for(let i=bytes.length-22;i>=Math.max(0,bytes.length-65557);i--)if(read32(i)===0x06054b50){end=i;break;}
+            if(end<0)throw new Error('File .xlsx tidak memiliki struktur ZIP yang valid.');
+            const count=read16(end+10),directoryOffset=read32(end+16),entries=new Map();let cursor=directoryOffset,totalSize=0;
+            for(let item=0;item<count;item++){
+                if(read32(cursor)!==0x02014b50)throw new Error('Daftar isi file .xlsx tidak valid.');
+                const method=read16(cursor+10),compressedSize=read32(cursor+20),nameLength=read16(cursor+28),extraLength=read16(cursor+30),commentLength=read16(cursor+32),localOffset=read32(cursor+42);
+                const name=new TextDecoder().decode(bytes.slice(cursor+46,cursor+46+nameLength));
+                const localNameLength=read16(localOffset+26),localExtraLength=read16(localOffset+28),dataStart=localOffset+30+localNameLength+localExtraLength;
+                const compressed=bytes.slice(dataStart,dataStart+compressedSize);
+                let content;
+                if(method===0)content=compressed;
+                else if(method===8&&typeof DecompressionStream!=='undefined')content=new Uint8Array(await new Response(new Blob([compressed]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+                else throw new Error('Format kompresi file .xlsx belum didukung browser ini. Simpan sebagai CSV lalu impor kembali.');
+                totalSize+=content.length;if(totalSize>50*1024*1024)throw new Error('Isi file .xlsx terlalu besar untuk diimpor.');
+                entries.set(name,new TextDecoder().decode(content));
+                cursor+=46+nameLength+extraLength+commentLength;
+            }
+            return entries;
+        }
+
+        async function parseXlsxMatrix(file) {
+            const zip=await readZipEntries(file), parser=new DOMParser();
+            const parseXml=(name)=>{const source=zip.get(name);if(!source)throw new Error(`Bagian ${name} tidak ditemukan di file .xlsx.`);const doc=parser.parseFromString(source,'application/xml');if(doc.querySelector('parsererror'))throw new Error('Struktur XML di file .xlsx tidak valid.');return doc;};
+            const workbook=parseXml('xl/workbook.xml'),rels=parseXml('xl/_rels/workbook.xml.rels');
+            const firstSheet=workbook.getElementsByTagName('sheet')[0];if(!firstSheet)throw new Error('Workbook tidak memiliki sheet.');
+            const relId=firstSheet.getAttribute('r:id'),relation=[...rels.getElementsByTagName('Relationship')].find(item=>item.getAttribute('Id')===relId);
+            if(!relation)throw new Error('Sheet pertama tidak dapat ditemukan.');
+            let target=relation.getAttribute('Target').replace(/^\//,'');if(!target.startsWith('xl/'))target=`xl/${target.replace(/^\.\//,'')}`;
+            const shared=[];
+            if(zip.has('xl/sharedStrings.xml')){
+                const sharedDoc=parser.parseFromString(zip.get('xl/sharedStrings.xml'),'application/xml');
+                [...sharedDoc.getElementsByTagName('si')].forEach(item=>shared.push([...item.getElementsByTagName('t')].map(text=>text.textContent||'').join('')));
+            }
+            const sheet=parseXml(target),matrix=[];
+            [...sheet.getElementsByTagName('row')].forEach(xmlRow=>{
+                const row=[];
+                [...xmlRow.getElementsByTagName('c')].forEach(cell=>{
+                    const col=columnIndex(cell.getAttribute('r'));const type=cell.getAttribute('t');let value='';
+                    if(type==='inlineStr')value=[...cell.getElementsByTagName('t')].map(text=>text.textContent||'').join('');
+                    else{const raw=cell.getElementsByTagName('v')[0]?.textContent||'';value=type==='s'?(shared[Number(raw)]||''):raw;}
+                    if(col>=0)row[col]=value;
+                });
+                matrix.push(row);
+            });
+            return matrix;
+        }
+
+        function parseEmployeeMatrix(matrix) {
+            const normalize=value=>String(value??'').replace(/^\uFEFF/,'').trim().toLowerCase().replace(/[_-]+/g,' ').replace(/\s+/g,' ');
+            const headerRow=matrix.slice(0,20).findIndex(row=>row&&row.some(value=>normalize(value)==='nik')&&row.some(value=>normalize(value)==='nama'));
+            if(headerRow<0)throw new Error('Header NIK dan Nama tidak ditemukan. Gunakan template Import Karyawan.');
+            const header=matrix[headerRow].map(normalize),nikCol=header.indexOf('nik'),nameCol=header.indexOf('nama'),picCol=header.findIndex(value=>['pic area','picarea'].includes(value));
+            const seen=new Set(),rows=[];
+            matrix.slice(headerRow+1).forEach((source,index)=>{
+                const nik=String(source[nikCol]??'').trim(),nama=String(source[nameCol]??'').trim(),picArea=picCol<0?'':String(source[picCol]??'').trim();
+                if(!nik&&!nama&&!picArea)return;
+                const row={line:headerRow+index+2,nik,nama,picArea,status:'ready',reason:''};
+                if(!nik||!nama){row.status='invalid';row.reason='NIK dan Nama wajib diisi.';}
+                else if(!/^[A-Za-z0-9._-]{3,30}$/.test(nik)){row.status='invalid';row.reason='NIK harus 3–30 karakter (huruf, angka, titik, garis bawah, atau tanda hubung).';}
+                else if(seen.has(nik.toLowerCase())){row.status='duplicate';row.reason='NIK duplikat di dalam file.';}
+                else if(db.users.some(user=>String(user.nik||'').toLowerCase()===nik.toLowerCase()||String(user.username||'').toLowerCase()===nik.toLowerCase())){row.status='duplicate';row.reason='NIK sudah terdaftar.';}
+                seen.add(nik.toLowerCase());rows.push(row);
+            });
+            return rows;
+        }
+
+        function renderEmployeeImportPreview() {
+            const host=document.getElementById('employeeImportPreview');if(!host||!employeeImport)return;
+            const ready=employeeImport.rows.filter(row=>row.status==='ready').length,invalid=employeeImport.rows.filter(row=>row.status==='invalid').length,duplicate=employeeImport.rows.filter(row=>row.status==='duplicate').length;
+            if(!employeeImport.rows.length){host.innerHTML='<div class="import-state">Belum ada baris karyawan untuk ditampilkan.</div>';return;}
+            const sample=employeeImport.rows.slice(0,12);
+            host.innerHTML=`<div class="import-state">${ready} siap diimpor · ${duplicate} duplikat akan dilewati · ${invalid} baris perlu diperbaiki${employeeImport.rows.length>12?` · Menampilkan 12 dari ${employeeImport.rows.length} baris`:''}</div><div class="import-preview" style="margin-top:10px"><table><thead><tr><th>Baris</th><th>NIK</th><th>Nama</th><th>PIC Area</th><th>Status</th></tr></thead><tbody>${sample.map(row=>`<tr><td>${row.line}</td><td>${esc(row.nik||'-')}</td><td>${esc(row.nama||'-')}</td><td>${esc(row.picArea||'-')}</td><td>${esc(row.status==='ready'?'Siap':row.reason)}</td></tr>`).join('')}</tbody></table></div>`;
+        }
+
+        function openEmployeeImport() {
+            employeeImport={rows:[],fileName:''};
+            dg.className='user-dialog import-dialog';dg.setAttribute('aria-labelledby','employeeImportTitle');
+            const importRoles=ROLE_DEFINITIONS.filter(role=>role.id!=='admin');
+            dg.innerHTML=`<h3 id="employeeImportTitle">Import karyawan</h3><p class="user-hint">Unduh template, isi data karyawan, lalu unggah kembali untuk ditinjau sebelum akun dibuat.</p><div class="import-layout"><div class="import-template-card"><div><b>Template karyawan</b><small>Kolom NIK dan Nama wajib. PIC Area boleh dikosongkan.</small></div><button class="btn g" type="button" onclick="downloadEmployeeTemplate()">Unduh template .xlsx</button></div><div class="user-fields"><div><label for="employeeImportRole">Peran akun untuk semua baris</label><select id="employeeImportRole"><option value="">Pilih peran</option>${importRoles.map(role=>`<option value="${esc(role.id)}">${esc(role.label)}</option>`).join('')}</select></div><div><label for="employeeImportPassword">Kata sandi awal untuk semua akun</label><input id="employeeImportPassword" type="password" autocomplete="new-password" minlength="4" placeholder="Minimal 4 karakter"></div></div><p class="import-help">NIK akan digunakan sebagai username. Setiap akun hasil impor mendapat peran dan kata sandi awal yang sama. PIC Area disimpan sebagai informasi profil; penugasan modul tetap diatur pada menu PIC Area.</p><div class="import-upload"><label for="employeeImportFile">Pilih file template (.xlsx atau .csv)</label><input id="employeeImportFile" type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onchange="readEmployeeImportFile(this.files[0])"><small id="employeeImportFilename" class="import-help">Maksimum 10 MB dan 2.000 baris.</small></div><div id="employeeImportPreview"></div></div><div class="user-dialog-actions"><button class="btn g" type="button" onclick="dg.close()">Batal</button><button id="employeeImportCommit" class="btn" type="button" onclick="commitEmployeeImport()" disabled>Import karyawan</button></div>`;
+            dg.showModal();
+        }
+
+        async function readEmployeeImportFile(file) {
+            if(!file)return;
+            const host=document.getElementById('employeeImportPreview');
+            try{
+                if(file.size>10*1024*1024)throw new Error('Ukuran file maksimal 10 MB.');
+                const ext=file.name.split('.').pop().toLowerCase();let matrix;
+                if(ext==='csv'){
+                    const text=(await file.text()).replace(/^\uFEFF/,'');
+                    const firstLine=text.split(/\r?\n/,1)[0]||'',delimiter=[',',';','\t'].sort((a,b)=>firstLine.split(b).length-firstLine.split(a).length)[0];
+                    matrix=parseDelimited(text,delimiter);
+                }else if(ext==='xlsx')matrix=await parseXlsxMatrix(file);
+                else throw new Error('Pilih file .xlsx atau .csv.');
+                employeeImport={rows:parseEmployeeMatrix(matrix),fileName:file.name};
+                if(employeeImport.rows.length>2000)throw new Error('Maksimum 2.000 baris data per impor.');
+                document.getElementById('employeeImportFilename').textContent=`${file.name} · ${employeeImport.rows.length} baris data`;
+                renderEmployeeImportPreview();
+                document.getElementById('employeeImportCommit').disabled=!employeeImport.rows.some(row=>row.status==='ready');
+            }catch(error){
+                employeeImport={rows:[],fileName:file.name};
+                if(host)host.innerHTML=`<div class="import-state error">${esc(error.message||'File tidak dapat dibaca.')}</div>`;
+                document.getElementById('employeeImportCommit').disabled=true;
+            }
+        }
+
+        function commitEmployeeImport() {
+            const role=document.getElementById('employeeImportRole').value,password=document.getElementById('employeeImportPassword').value;
+            if(!role)return alert('Pilih peran untuk akun yang akan dibuat.');
+            if(password.length<4)return alert('Kata sandi awal minimal 4 karakter.');
+            const ready=employeeImport?.rows.filter(row=>row.status==='ready')||[];
+            if(!ready.length)return alert('Tidak ada baris valid untuk diimpor.');
+            const previousUsers=db.users,previous=[...db.users],created=[];
+            ready.forEach(row=>{
+                if(db.users.some(user=>String(user.nik||'').toLowerCase()===row.nik.toLowerCase()||String(user.username||'').toLowerCase()===row.nik.toLowerCase()))return;
+                created.push({nik:row.nik,username:row.nik,nama:row.nama,picArea:row.picArea,roles:[role],role,passwordHash:hashPassword(password),scope:emptyScope(),moduleIds:[]});
+            });
+            if(!created.length)return alert('Semua NIK sudah terdaftar. Tidak ada akun baru yang dibuat.');
+            db.users=[...previous,...created];
+            if(!save(db)){db.users=previousUsers;return;}
+            dg.close();employeeImport=null;renderUsers();
+            alert(`${created.length} akun karyawan berhasil diimpor. Username setiap akun adalah NIK.`);
         }
 
         function openEditor(nik) {
@@ -125,6 +313,7 @@
                 <div><label for="eUsername">Username</label><input id="eUsername" value="${esc(user ? user.username || user.nik : '')}" autocomplete="username" placeholder="mis. operator.she"></div>
                 <div><label for="eNama">Nama</label><input id="eNama" value="${esc(user ? user.nama : '')}" autocomplete="name"></div>
                 <div><label for="eDivisi">Bagian <small>(opsional)</small></label><input id="eDivisi" value="${esc(user && user.divisi || '')}" placeholder="Mis. PPC"></div>
+                <div><label for="ePicArea">PIC Area <small>(opsional)</small></label><input id="ePicArea" value="${esc(user && user.picArea || '')}" placeholder="Nama area"></div>
                 <div><label for="ePass">${user ? 'Password baru (opsional)' : 'Password'}</label><input id="ePass" type="password" autocomplete="new-password" ${user ? '' : 'placeholder="Minimal 4 karakter"' }></div>
               </div>
               <h4>Peran <small>(bisa memilih lebih dari satu)</small></h4>
@@ -211,6 +400,7 @@
             const username = document.getElementById('eUsername').value.trim();
             const nama = document.getElementById('eNama').value.trim();
             const divisi = document.getElementById('eDivisi').value.trim();
+            const picArea = document.getElementById('ePicArea').value.trim();
             const pass = document.getElementById('ePass').value;
             const roles = selectedRoles('edit');
             if (!username || !nama) return alert('Username dan nama wajib diisi.');
@@ -240,6 +430,7 @@
             target.username = username;
             target.nama = nama;
             target.divisi = divisi;
+            target.picArea = picArea;
             target.roles = roles;
             target.role = roles[0];
             target.scope = { ...(target.scope || emptyScope()) };

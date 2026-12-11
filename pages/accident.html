@@ -134,6 +134,93 @@
             margin: 8px 0
         }
 
+        .accident-entry{max-width:1040px;margin:0 auto 40px}
+        .accident-entry-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+        .accident-entry-hero{position:relative;overflow:hidden;padding:26px 30px;border-radius:20px;background:linear-gradient(120deg,#102654 0%,#17438d 58%,#2871d7 100%);color:#fff;box-shadow:0 16px 34px rgba(16,48,102,.18)}
+        .accident-entry-hero:after{content:"";position:absolute;width:240px;height:240px;right:-60px;top:-120px;border:1px solid rgba(255,255,255,.13);border-radius:50%;box-shadow:0 0 0 28px rgba(255,255,255,.04),0 0 0 58px rgba(255,255,255,.035)}
+        .accident-hero-content{position:relative;z-index:1;max-width:680px}
+        .accident-form-code{display:inline-flex;align-items:center;gap:7px;padding:6px 10px;border:1px solid rgba(255,255,255,.24);border-radius:999px;background:rgba(255,255,255,.1);font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase}
+        .accident-entry-hero h2{margin:14px 0 5px;font-size:clamp(22px,3vw,30px);line-height:1.2;color:#fff}
+        .accident-entry-hero p{margin:0;color:rgba(255,255,255,.78);font-size:13px}
+        .accident-hero-meta{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+        .accident-hero-meta span{display:inline-flex;align-items:center;gap:7px;padding:7px 10px;border-radius:9px;background:rgba(255,255,255,.1);font-size:12px;color:#fff}
+        .accident-entry-note{display:flex;align-items:flex-start;gap:10px;margin:14px 0 20px;padding:12px 15px;border:1px solid #d9e7fb;border-radius:12px;background:#f1f7ff;color:#35537f;font-size:13px}
+        .accident-entry-note i{margin-top:3px;color:#2670d7}
+        .accident-sheet-tabs{display:flex;gap:8px;margin:0 0 14px;padding:5px;border:1px solid #dce4f0;border-radius:13px;background:#edf1f7}
+        .accident-sheet-tab{position:relative;display:flex;flex:1;align-items:center;gap:11px;min-width:0;padding:12px 15px;border:1px solid transparent;border-radius:10px;background:transparent;color:#6a7890;text-align:left;cursor:pointer;font:inherit;transition:background .15s,color .15s,box-shadow .15s}
+        .accident-sheet-tab:hover{color:#254c8b;background:rgba(255,255,255,.65)}
+        .accident-sheet-tab.active{background:#fff;color:#1b3f7a;box-shadow:0 2px 8px rgba(29,54,92,.1)}
+        .accident-sheet-tab-number{display:grid;place-items:center;flex:none;width:31px;height:31px;border-radius:9px;background:#e5eaf2;color:#71809a;font-size:12px;font-weight:750}
+        .accident-sheet-tab.active .accident-sheet-tab-number{background:#e7f0ff;color:#2459b5}
+        .accident-sheet-tab-copy{min-width:0;flex:1}
+        .accident-sheet-tab-copy b{display:block;overflow:hidden;color:inherit;font-size:13px;text-overflow:ellipsis;white-space:nowrap}
+        .accident-sheet-tab-copy small{display:block;margin-top:2px;color:#8995a8;font-size:10px}
+        .accident-sheet-tab-check{display:none;color:#16a679}
+        .accident-progress{display:flex;align-items:center;gap:12px;margin:0 0 14px;padding:12px 15px;border:1px solid var(--bd);border-radius:12px;background:var(--card)}
+        .accident-progress-copy{min-width:150px;font-size:12px;color:var(--mut)}
+        .accident-progress-copy b{display:block;color:var(--tx);font-size:13px}
+        .accident-progress-track{height:7px;flex:1;overflow:hidden;border-radius:99px;background:#e9eef6}
+        .accident-progress-track span{display:block;width:0;height:100%;border-radius:inherit;background:linear-gradient(90deg,#1e5bd8,#16a679);transition:width .2s ease}
+        .accident-form-sections{display:grid;gap:10px}
+        .accident-form-section{overflow:hidden;border:1px solid var(--bd);border-radius:15px;background:var(--card);box-shadow:0 3px 12px rgba(20,40,90,.035);transition:border-color .15s,box-shadow .15s}
+        .accident-form-section[open]{border-color:#c8d8f0;box-shadow:0 6px 20px rgba(20,40,90,.06)}
+        .accident-form-section summary{display:flex;align-items:center;gap:13px;padding:15px 18px;cursor:pointer;list-style:none}
+        .accident-form-section summary::-webkit-details-marker{display:none}
+        .accident-section-number{display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:11px;background:#edf3ff;color:#2459b5;font-size:13px;font-weight:750}
+        .accident-section-title{flex:1;min-width:0}
+        .accident-section-title b{display:block;color:var(--tx);font-size:14px}
+        .accident-section-title small{display:block;margin-top:2px;color:var(--mut);font-size:11px}
+        .accident-section-count{padding:4px 8px;border-radius:99px;background:#f3f5f9;color:var(--mut);font-size:10px;font-weight:650;white-space:nowrap}
+        .accident-section-chevron{color:#8291a8;transition:transform .15s}
+        .accident-form-section[open] .accident-section-chevron{transform:rotate(180deg)}
+        .accident-section-body{padding:4px 18px 20px;border-top:1px solid #edf0f5}
+        .accident-section-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 18px;padding-top:10px}
+        .accident-control{min-width:0}
+        .accident-control.wide{grid-column:1/-1}
+        .accident-form-section label{margin:8px 0 5px;color:#4a5870;font-size:12px}
+        .accident-form-section label span[aria-hidden="true"]{color:#d64545}
+        .accident-form-section input:not([type="checkbox"]):not([type="radio"]),.accident-form-section select,.accident-form-section textarea{min-height:42px;border-color:#dce3ee;border-radius:10px;background:#fbfcfe;transition:border-color .15s,box-shadow .15s,background .15s}
+        .accident-form-section textarea{min-height:88px;resize:vertical}
+        .accident-form-section input:focus,.accident-form-section select:focus,.accident-form-section textarea:focus{background:#fff;border-color:#78a3ee;box-shadow:0 0 0 3px rgba(50,112,218,.1);outline:0}
+        .accident-checks{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px}
+        .accident-check{display:flex!important;align-items:flex-start;gap:8px;margin:0!important;padding:10px 12px;border:1px solid #e2e8f1;border-radius:10px;background:#fbfcfe;cursor:pointer;transition:border-color .15s,background .15s}
+        .accident-check:has(input:checked){border-color:#8db1ee;background:#f1f6ff}
+        .accident-check input{width:15px;height:15px;flex:none;margin:2px 0 0;accent-color:var(--pri)}
+        .accident-check span{color:#40506a;font-size:12px;font-weight:550;line-height:1.4}
+        .accident-ppe-table th{position:sticky;top:0;background:#f1f5fb;color:#52627b;font-size:11px}
+        .accident-ppe-table td{min-width:115px;vertical-align:middle}
+        .accident-form-footer{position:sticky;bottom:10px;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:18px;padding:12px 14px;border:1px solid rgba(213,222,235,.9);border-radius:14px;background:rgba(255,255,255,.94);box-shadow:0 10px 28px rgba(23,43,77,.12);backdrop-filter:blur(12px)}
+        .accident-form-footer small{color:var(--mut);font-size:11px}
+        .accident-form-footer-actions{display:flex;gap:8px}
+        .accident-form-footer .btn{min-height:42px;padding-inline:18px}
+        @media(max-width:680px){
+            .accident-entry{margin-bottom:24px}
+            .accident-entry-top{align-items:stretch}
+            .accident-entry-top .btn{width:auto;white-space:nowrap}
+            .accident-entry-hero{padding:21px 19px;border-radius:16px}
+            .accident-entry-hero:after{right:-150px}
+            .accident-entry-note{font-size:12px}
+            .accident-sheet-tabs{gap:4px;padding:4px}
+            .accident-sheet-tab{gap:8px;padding:10px 8px}
+            .accident-sheet-tab-number{width:27px;height:27px}
+            .accident-sheet-tab-copy b{font-size:11px}
+            .accident-sheet-tab-copy small{font-size:9px}
+            .accident-sheet-tab-check{display:none}
+            .accident-progress{align-items:flex-start;flex-direction:column;gap:7px}
+            .accident-progress-track{width:100%;flex:none}
+            .accident-form-section summary{gap:10px;padding:13px}
+            .accident-section-number{width:31px;height:31px}
+            .accident-section-title small{display:none}
+            .accident-section-count{font-size:9px}
+            .accident-section-body{padding:3px 13px 16px}
+            .accident-section-fields{grid-template-columns:minmax(0,1fr);gap:7px;padding-top:7px}
+            .accident-control.wide{grid-column:auto}
+            .accident-checks{grid-template-columns:minmax(0,1fr)}
+            .accident-form-footer{bottom:6px;align-items:stretch;flex-direction:column;padding:10px}
+            .accident-form-footer-actions{display:grid;grid-template-columns:1fr 1.4fr}
+            .accident-form-footer-actions .btn{width:100%;padding-inline:10px}
+        }
+
         @media (max-width: 640px) {
             .accident-toolbar .btn {
                 width: 100%;
@@ -175,52 +262,57 @@
             ]
         };
 
+        // Field mengikuti butir MAJ-SHE-F-004 halaman 1–2.
         const formConfig = [
-            { key: 'incidentDate', type: 'date', label: 'Tanggal', required: true },
-            {
-                key: 'kind',
-                type: 'select',
-                label: 'Jenis',
-                required: true,
-                options: [
-                    { value: 'employee', label: 'Karyawan' },
-                    { value: 'location', label: 'Lokasi' }
-                ]
-            },
-            { key: 'department', type: 'department', label: 'Departemen', required: true },
-            { key: 'areaId', type: 'area', label: 'Bagian', required: true },
-            { key: 'subject', type: 'text', labelByKind: { employee: 'Karyawan', location: 'Lokasi' }, required: true },
-            { key: 'victimNIK', type: 'text', label: 'NIK Korban (opsional)', required: false },
-            { key: 'supervisor', type: 'text', label: 'Atasan Ybs (opsional)', required: false },
-            { key: 'chronology', type: 'textarea', label: 'Kronologi (opsional)', required: false },
-            { key: 'accidentType', type: 'text', label: 'Jenis Kecelakaan (opsional)', required: false },
-            { key: 'colorStatus', type: 'text', label: 'Status Warna (opsional)', required: false },
-            { key: 'statusA', type: 'text', label: 'A (opsional)', required: false },
-            { key: 'statusI', type: 'text', label: 'I (opsional)', required: false },
-            {
-                key: 'severity',
-                type: 'select',
-                label: 'Keparahan',
-                required: true,
-                options: [
-                    { value: 'Belum ditentukan', label: 'Belum ditentukan' },
-                    { value: 'Ringan', label: 'Ringan' },
-                    { value: 'Sedang', label: 'Sedang' },
-                    { value: 'Berat', label: 'Berat' },
-                    { value: 'Fatal', label: 'Fatal' }
-                ]
-            },
-            { key: 'machineNumber', type: 'text', label: 'Nomor Mesin (opsional)', required: false },
-            { key: 'correctiveAction', type: 'textarea', label: 'Tindakan Perbaikan dan Pencegahan (opsional)', required: false },
-            { key: 'targetDate', type: 'date', label: 'Target (opsional)', required: false },
-            { key: 'repairEvidence', type: 'file', fileKind: 'image', label: 'Evidence Perbaikan (foto, opsional)', required: false },
-            { key: 'cost', type: 'number', label: 'Biaya (opsional)', required: false },
-            { key: 'lostTime', type: 'text', label: 'Lost Time (opsional)', required: false },
-            { key: 'employmentMonths', type: 'number', label: 'Lama Kerja (bulan, opsional)', required: false },
-            { key: 'age', type: 'number', label: 'Usia (opsional)', required: false },
-            { key: 'incidentTime', type: 'time', label: 'Jam Kecelakaan (WIB, opsional)', required: false },
-            { key: 'description', type: 'textarea', label: 'Keterangan (opsional)', required: false },
-            { key: 'initialStatus', type: 'select', label: 'Status', required: true, optionsByKind: STATUS_OPTIONS }
+            { section:'Identitas korban & kejadian', key:'victimType', type:'select', label:'Status korban', options:[{value:'Karyawan',label:'Karyawan'},{value:'Tamu / orang luar',label:'Tamu / orang luar'},{value:'Kontraktor',label:'Kontraktor'}] },
+            { section:'Identitas korban & kejadian', key:'subject', type:'text', label:'Nama korban', required:true },
+            { section:'Identitas korban & kejadian', key:'victimNIK', type:'text', label:'NIK' },
+            { section:'Identitas korban & kejadian', key:'age', type:'number', label:'Usia (tahun)' },
+            { section:'Identitas korban & kejadian', key:'shift', type:'text', label:'Shift' },
+            { section:'Identitas korban & kejadian', key:'gender', type:'select', label:'Jenis kelamin', options:[{value:'Laki-laki',label:'Laki-laki'},{value:'Perempuan',label:'Perempuan'}] },
+            { section:'Identitas korban & kejadian', key:'incidentDate', type:'date', label:'Tanggal kecelakaan', required:true },
+            { section:'Identitas korban & kejadian', key:'department', type:'department', label:'Departemen', required:true },
+            { section:'Identitas korban & kejadian', key:'areaId', type:'area', label:'Seksi / bagian', required:true },
+            { section:'Identitas korban & kejadian', key:'supervisor', type:'text', label:'Atasan / Foreman / Group Leader' },
+            { section:'Identitas korban & kejadian', key:'incidentTime', type:'time', label:'Jam kecelakaan' },
+            { section:'Identitas korban & kejadian', key:'location', type:'text', label:'Lokasi kecelakaan' },
+            { section:'Identitas korban & kejadian', key:'employmentMonths', type:'number', label:'Masa kerja di perusahaan (bulan)' },
+            { section:'Identitas korban & kejadian', key:'tenurePosition', type:'text', label:'Masa kerja di jabatan sekarang' },
+            { section:'Identitas korban & kejadian', key:'jobTitle', type:'text', label:'Nama jabatan korban' },
+            { section:'Identitas korban & kejadian', key:'causeTool', type:'text', label:'Alat / bahan penyebab kecelakaan' },
+            { section:'Klasifikasi kecelakaan', key:'accidentCategory', type:'select', label:'Kategori kecelakaan', options:[{value:'Kerugian',label:'Kerugian'},{value:'Lalu lintas',label:'Lalu lintas'},{value:'Kebakaran',label:'Kebakaran'},{value:'Meninggal',label:'Meninggal'},{value:'Luka',label:'Luka'},{value:'Cacat tetap',label:'Cacat tetap'},{value:'Kerugian harta milik',label:'Kerugian harta milik'},{value:'Lain - lain',label:'Lain - lain'}] },
+            { section:'Klasifikasi kecelakaan', key:'accidentCategoryOther', type:'text', label:'Kategori lain — sebutkan', when:draft=>draft.accidentCategory==='Lain - lain' },
+            { section:'Klasifikasi kecelakaan', key:'injuryStatus', type:'radio', label:'Status penanganan korban', required:true, options:[{value:'Korban dapat bekerja kembali',label:'Korban dapat bekerja kembali'},{value:'Korban mendapat cuti dokter 1 hari dan/atau lebih',label:'Korban mendapat cuti dokter 1 hari dan/atau lebih'},{value:'Korban dirawat di rumah sakit dan/atau meninggal',label:'Korban dirawat di rumah sakit dan/atau meninggal'}] },
+            { section:'Pertolongan & waktu kerja', key:'p3kPlaces', type:'checks', label:'Diberikan pertolongan (P3K)', options:['Di lokasi kejadian','Di Poliklinik','Di Rumah sakit'] },
+            { section:'Pertolongan & waktu kerja', key:'p3kHour', type:'time', label:'Jam pertolongan' },
+            { section:'Pertolongan & waktu kerja', key:'transport', type:'text', label:'Diangkut dengan' },
+            { section:'Pertolongan & waktu kerja', key:'p3kBy', type:'checks', label:'P3K dilakukan oleh', options:['Dokter','Paramedis','Orang Lain'] },
+            { section:'Pertolongan & waktu kerja', key:'returnWorkTime', type:'time', label:'Dapat kembali bekerja jam' },
+            { section:'Pertolongan & waktu kerja', key:'lostValue', type:'number', label:'Jumlah waktu yang hilang' },
+            { section:'Pertolongan & waktu kerja', key:'lostUnit', type:'select', label:'Satuan waktu hilang', options:[{value:'jam',label:'Jam'},{value:'hari',label:'Hari'}] },
+            { section:'Keterangan kejadian', key:'chronology', type:'textarea', label:'Jelaskan secara singkat kejadian kecelakaan tersebut' },
+            { section:'Alat pelindung diri', key:'ppe', type:'ppe', label:'APD yang diwajibkan dan pemakaiannya' },
+            { section:'Alat pelindung diri', key:'safetyGuideline', type:'select', label:'Pedoman K3', options:[{value:'Ada',label:'Ada'},{value:'Tidak ada',label:'Tidak ada'}] },
+            { section:'Alat pelindung diri', key:'safetyViolation', type:'textarea', label:'Jika dilakukan pelanggaran, sebutkan' },
+            { section:'Sebab & saksi', key:'accidentCauses', type:'checks', label:'Sebab-sebab kecelakaan', options:['Tindakan bahaya sendiri','Tindakan berbahaya oleh orang lain','Keadaan berbahaya'] },
+            { section:'Sebab & saksi', key:'training', type:'select', label:'Korban telah mendapatkan pelatihan kerja dan K3?', options:[{value:'Ya',label:'Ya'},{value:'Tidak',label:'Tidak'}] },
+            { section:'Sebab & saksi', key:'trainingDetail', type:'text', label:'Pelatihan — sebutkan' },
+            { section:'Sebab & saksi', key:'witnessName', type:'text', label:'Nama saksi' },
+            { section:'Sebab & saksi', key:'witnessNIK', type:'text', label:'NIK saksi' },
+            { section:'Sebab & saksi', key:'witnessSection', type:'text', label:'Seksi saksi' },
+            { section:'Tindakan perbaikan & pencegahan', key:'correctiveAction', type:'textarea', label:'Tindakan perbaikan yang telah dilakukan' },
+            { section:'Tindakan perbaikan & pencegahan', key:'correctivePic', type:'text', label:'PIC tindakan perbaikan' },
+            { section:'Tindakan perbaikan & pencegahan', key:'cost', type:'number', label:'Biaya perawatan / kerugian' },
+            { section:'Tindakan perbaikan & pencegahan', key:'targetDate', type:'date', label:'Target penyelesaian' },
+            { section:'Tindakan perbaikan & pencegahan', key:'repairEvidence', type:'file', fileKind:'image', label:'Evidence perbaikan (foto)' },
+            { section:'Tindakan perbaikan & pencegahan', key:'preventiveCause', type:'textarea', label:'Usulan — penyebab' },
+            { section:'Tindakan perbaikan & pencegahan', key:'preventiveAction', type:'textarea', label:'Usulan tindakan pencegahan selanjutnya' },
+            { section:'Tindakan perbaikan & pencegahan', key:'preventiveSchedule', type:'date', label:'Schedule' },
+            { section:'Tindakan perbaikan & pencegahan', key:'preventivePic', type:'text', label:'PIC' },
+            { section:'Tanda tangan', key:'signManager', type:'text', label:'Diketahui — Manager SHE' },
+            { section:'Tanda tangan', key:'signSupervisor', type:'text', label:'Diperiksa — Supervisor' },
+            { section:'Tanda tangan', key:'signForeman', type:'text', label:'Dibuat — Foreman / Group Leader' },
+            { section:'Keterangan', key:'description', type:'textarea', label:'Keterangan tambahan' }
         ];
 
         const canManage = () => canManageModule(me(), 'accident', db);
@@ -252,7 +344,11 @@
         let activeCaseId = '';
         let filterKind = 'all';
         let filterStatus = 'all';
+        let filterYear = 'all';
         let formDraft = {};
+        let activeFormPage = 1;
+        let formSectionOpen = {};
+        const PAGE_TWO_SECTIONS = new Set(['Tindakan perbaikan & pencegahan','Tanda tangan','Keterangan']);
 
         function fieldControl(field, kind, value) {
             const id = `acc_${field.key}`, label = fieldLabel(field, kind), required = field.required ? 'required' : '';
@@ -262,44 +358,144 @@
                 const options = fieldOptions(field, kind, formDraft.department).map(option =>
                     `<option value="${esc(option.value)}" ${String(value || '') === String(option.value) ? 'selected' : ''}>${esc(option.label)}</option>`
                 ).join('');
-                return `<div><label for="${id}">${esc(label)}${requiredLabel}</label><select id="${id}" ${required} onchange="draftField('${field.key}',this.value)"><option value="">Pilih</option>${options}</select></div>`;
+                return `<div class="accident-control"><label for="${id}">${esc(label)}${requiredLabel}</label><select id="${id}" ${required} onchange="draftField('${field.key}',this.value)"><option value="">Pilih</option>${options}</select></div>`;
+            }
+            if (field.type === 'checks') {
+                const chosen = Array.isArray(value) ? value : [];
+                return `<div class="accident-control wide"><label>${esc(label)}</label><div class="accident-checks">${field.options.map(option => `<label class="accident-check"><input type="checkbox" ${chosen.includes(option) ? 'checked' : ''} onchange="draftCheck('${field.key}',${jsArg(option)},this.checked)"><span>${esc(option)}</span></label>`).join('')}</div></div>`;
+            }
+            if (field.type === 'radio') {
+                return `<div class="accident-control wide"><label>${esc(label)}${requiredLabel}</label><div class="accident-checks">${field.options.map(option => `<label class="accident-check"><input type="radio" name="${id}" value="${esc(option.value)}" ${String(value||'')===option.value?'checked':''} onchange="draftField('${field.key}',this.value)"><span>${esc(option.label)}</span></label>`).join('')}</div></div>`;
+            }
+            if (field.type === 'ppe') {
+                const ppeValue = value && typeof value === 'object' ? value : {};
+                const items = ['Kaca mata','Sepatu keselamatan','Sarung tangan','Tutup telinga','Lain-lain'];
+                return `<div class="accident-control wide"><label>${esc(label)} <small>(beri tanda V jika ya, X jika tidak)</small></label><div class="tw accident-ppe-table"><table><thead><tr><th>APD yang diwajibkan</th><th>Dipakai? (V / X)</th><th>Tidak standard?</th></tr></thead><tbody>${items.map(item => `<tr><td>${esc(item)}${item === 'Lain-lain' ? `<input aria-label="APD lain-lain" placeholder="Sebutkan" value="${esc(ppeValue.otherName || '')}" oninput="draftPpe('otherName','value',this.value)" style="margin-top:6px">` : ''}</td><td><select aria-label="${esc(item)} dipakai" onchange="draftPpe(${jsArg(item)},'worn',this.value)"><option value="">Pilih</option><option value="V" ${ppeValue[item]?.worn === 'V' ? 'selected' : ''}>V — Ya</option><option value="X" ${ppeValue[item]?.worn === 'X' ? 'selected' : ''}>X — Tidak</option></select></td><td><select aria-label="${esc(item)} tidak standard" onchange="draftPpe(${jsArg(item)},'standard',this.value)"><option value="">Pilih</option><option value="V" ${ppeValue[item]?.standard === 'V' ? 'selected' : ''}>V — Ya</option><option value="X" ${ppeValue[item]?.standard === 'X' ? 'selected' : ''}>X — Tidak</option></select></td></tr>`).join('')}</tbody></table></div></div>`;
             }
             if (field.type === 'department' || field.type === 'area') {
                 const options = fieldOptions(field, kind, formDraft.department).map(option =>
                     `<option value="${esc(option.value)}" ${String(value || '') === String(option.value) ? 'selected' : ''}>${esc(option.label)}</option>`
                 ).join('');
                 const disabled = field.type === 'area' && !formDraft.department ? 'disabled' : '';
-                return `<div><label for="${id}">${esc(label)}${requiredLabel}</label><select id="${id}" ${required} ${disabled} onchange="draftField('${field.key}',this.value)"><option value="">Pilih ${esc(label.toLowerCase())}</option>${options}</select></div>`;
+                return `<div class="accident-control"><label for="${id}">${esc(label)}${requiredLabel}</label><select id="${id}" ${required} ${disabled} onchange="draftField('${field.key}',this.value)"><option value="">Pilih ${esc(label.toLowerCase())}</option>${options}</select></div>`;
             }
             if (field.type === 'file') {
                 const preview = value ? `<img class="case-photo" src="${esc(value)}" alt="${esc(label)}"><button class="btn r s" type="button" onclick="clearAccidentEvidence()">Hapus foto</button>` : '';
-                return `<div style="grid-column:1/-1"><label for="${id}">${esc(label)}${requiredLabel}</label><input id="${id}" type="file" accept="image/*" ${required} onchange="uploadAccidentEvidence(this)">${preview}</div>`;
+                return `<div class="accident-control wide"><label for="${id}">${esc(label)}${requiredLabel}</label><input id="${id}" type="file" accept="image/*" ${required} onchange="uploadAccidentEvidence(this)">${preview}</div>`;
             }
             if (field.type === 'textarea') {
-                return `<div style="grid-column:1/-1"><label for="${id}">${esc(label)}${requiredLabel}</label><textarea id="${id}" rows="3" ${required} oninput="draftField('${field.key}',this.value)">${safeValue}</textarea></div>`;
+                return `<div class="accident-control wide"><label for="${id}">${esc(label)}${requiredLabel}</label><textarea id="${id}" rows="3" ${required} oninput="draftField('${field.key}',this.value)">${safeValue}</textarea></div>`;
             }
             const type = ['date', 'time', 'number', 'email'].includes(field.type) ? field.type : 'text';
             const maxLength = field.maxLength ? `maxlength="${Number(field.maxLength)}"` : '';
-            return `<div><label for="${id}">${esc(label)}${requiredLabel}</label><input id="${id}" type="${type}" value="${safeValue}" ${required} ${maxLength} oninput="draftField('${field.key}',this.value)"></div>`;
+            return `<div class="accident-control"><label for="${id}">${esc(label)}${requiredLabel}</label><input id="${id}" type="${type}" value="${safeValue}" ${required} ${maxLength} oninput="draftField('${field.key}',this.value)"></div>`;
         }
 
-        function renderNewFields() {
+        function rememberOpenFormSections() {
+            const target=document.getElementById('accidentDynamicFields');
+            if(!target || !target.dataset.initialized)return;
+            formSectionOpen[activeFormPage]=[...target.querySelectorAll('.accident-form-section[open]')].map(section=>section.dataset.section);
+        }
+
+        function renderAccidentSheetTabs() {
+            const nav=document.getElementById('accidentSheetTabs');
+            if(!nav)return;
+            const pages=[
+                {number:1,title:'Lembar 1',subtitle:'Identitas, klasifikasi, dan kejadian'},
+                {number:2,title:'Lembar 2',subtitle:'Perbaikan, pencegahan, dan pengesahan'}
+            ];
+            nav.innerHTML=pages.map(page=>`<button class="accident-sheet-tab ${activeFormPage===page.number?'active':''}" type="button" role="tab" aria-selected="${activeFormPage===page.number}" onclick="switchAccidentPage(${page.number})"><span class="accident-sheet-tab-number">${String(page.number).padStart(2,'0')}</span><span class="accident-sheet-tab-copy"><b>${page.title}</b><small>${page.subtitle}</small></span><i class="fa-solid fa-circle-check accident-sheet-tab-check" aria-hidden="true"></i></button>`).join('');
+        }
+
+        function renderAccidentFormFooter() {
+            const actions=document.getElementById('accidentFormFooterActions');
+            const note=document.getElementById('accidentFormFooterNote');
+            if(!actions||!note)return;
+            if(activeFormPage===1){
+                note.textContent='Lanjut ke halaman 2 untuk mengisi tindakan perbaikan dan pencegahan.';
+                actions.innerHTML='<button class="btn g" type="button" onclick="renderList()">Batal</button><button class="btn" type="button" onclick="switchAccidentPage(2)">Lanjut <i class="fa-solid fa-arrow-right"></i></button>';
+            }else{
+                note.textContent='Periksa kembali isian di kedua halaman sebelum menyimpan laporan.';
+                actions.innerHTML='<button class="btn g" type="button" onclick="switchAccidentPage(1)"><i class="fa-solid fa-arrow-left"></i> Kembali</button><button class="btn" type="submit"><i class="fa-solid fa-check"></i> Simpan laporan</button>';
+            }
+        }
+
+        function switchAccidentPage(page) {
+            if(page===activeFormPage)return;
+            rememberOpenFormSections();
+            activeFormPage=page===2?2:1;
+            renderAccidentSheetTabs();
+            renderNewFields(true);
+            renderAccidentFormFooter();
+            document.getElementById('accidentSheetTabs')?.scrollIntoView({behavior:'smooth',block:'nearest'});
+        }
+
+        function renderNewFields(skipRemember = false) {
             const target = document.getElementById('accidentDynamicFields');
             if (!target) return;
+            if(!skipRemember)rememberOpenFormSections();
             const kind = formDraft.kind || 'employee';
-            target.innerHTML = formConfig.map(field =>
-                fieldControl(field, kind, formDraft[field.key])
-            ).join('');
+            const sections = [...new Set(formConfig.map(field => field.section))].filter(section=>activeFormPage===2?PAGE_TWO_SECTIONS.has(section):!PAGE_TWO_SECTIONS.has(section));
+            const openSections = new Set(formSectionOpen[activeFormPage] || []);
+            if (!Object.prototype.hasOwnProperty.call(formSectionOpen,activeFormPage)) sections.slice(0,activeFormPage===1?2:1).forEach(section => openSections.add(section));
+            const descriptions = {
+                'Identitas korban & kejadian':'Informasi korban, waktu, lokasi, dan lingkungan kerja.',
+                'Klasifikasi kecelakaan':'Pilih kondisi korban dan klasifikasi kejadian.',
+                'Pertolongan & waktu kerja':'Catat tindakan P3K dan waktu kerja yang hilang.',
+                'Keterangan kejadian':'Uraikan kronologi secara singkat dan jelas.',
+                'Alat pelindung diri':'Catat APD yang diwajibkan, pemakaian, dan pedoman K3.',
+                'Sebab & saksi':'Isi faktor penyebab, riwayat pelatihan, dan saksi kejadian.',
+                'Tindakan perbaikan & pencegahan':'Dokumentasikan tindakan, target, evidence, dan usulan lanjutan.',
+                'Tanda tangan':'Lengkapi nama pihak yang mengetahui, memeriksa, dan membuat laporan.',
+                'Keterangan':'Tambahkan informasi lain yang perlu disertakan.'
+            };
+            target.innerHTML = sections.map((section,index) => {
+                const fields=formConfig.filter(field=>field.section===section&&(!field.when||field.when(formDraft)));
+                const expanded=openSections.has(section);
+                return `<details class="accident-form-section" data-section="${esc(section)}" ${expanded?'open':''}><summary><span class="accident-section-number">${String(index+1).padStart(2,'0')}</span><span class="accident-section-title"><b>${esc(section)}</b><small>${esc(descriptions[section]||'')}</small></span><span class="accident-section-count">${fields.length} isian</span><i class="fa-solid fa-chevron-down accident-section-chevron" aria-hidden="true"></i></summary><div class="accident-section-body"><div class="accident-section-fields">${fields.map(field=>fieldControl(field,kind,formDraft[field.key])).join('')}</div></div></details>`;
+            }).join('');
+            target.dataset.initialized='true';
+            updateAccidentProgress();
+        }
+
+        function updateAccidentProgress() {
+            const meter=document.getElementById('accidentProgress');
+            if(!meter)return;
+            const required=formConfig.filter(field=>field.required);
+            const completed=required.filter(field=>String(formDraft[field.key]||'').trim()).length;
+            const percent=required.length?Math.round(completed/required.length*100):0;
+            meter.querySelector('.accident-progress-track span').style.width=`${percent}%`;
+            meter.querySelector('.accident-progress-track').setAttribute('aria-valuenow',String(percent));
+            meter.querySelector('.accident-progress-track').setAttribute('aria-valuemin','0');
+            meter.querySelector('.accident-progress-track').setAttribute('aria-valuemax','100');
+            meter.querySelector('.accident-progress-copy').innerHTML=`<b>${completed} dari ${required.length} isian wajib</b>Progres kelengkapan`;
+        }
+
+        function draftCheck(key, value, checked) {
+            const selected = Array.isArray(formDraft[key]) ? formDraft[key].slice() : [];
+            formDraft[key] = checked ? [...new Set([...selected, value])] : selected.filter(item => item !== value);
+            updateAccidentProgress();
+        }
+        function draftPpe(item, field, value) {
+            const ppe = formDraft.ppe && typeof formDraft.ppe === 'object' ? { ...formDraft.ppe } : {};
+            if (item === 'otherName') ppe.otherName = value;
+            else ppe[item] = { ...(ppe[item] || {}), [field]: value };
+            formDraft.ppe = ppe;
+            updateAccidentProgress();
         }
 
         function draftField(key, value) {
             formDraft[key] = value;
+            updateAccidentProgress();
             if (key === 'kind') {
                 formDraft.subject = '';
                 formDraft.initialStatus = statusOptions(value)[0].value;
                 renderNewFields();
             } else if (key === 'department') {
                 formDraft.areaId = '';
+                renderNewFields();
+            } else if (key === 'accidentCategory') {
+                if (value !== 'Lain - lain') formDraft.accidentCategoryOther = '';
                 renderNewFields();
             }
         }
@@ -325,17 +521,30 @@
 
         function openNew() {
             if (!canManage()) return alert('Akses ditolak');
+            activeFormPage=1;
+            formSectionOpen={};
             formDraft = {
                 incidentDate: localDate(),
                 kind: 'employee',
                 severity: 'Belum ditentukan',
+                victimType: 'Karyawan',
+                lostUnit: 'jam',
+                accidentCategory: '', accidentCategoryOther: '', p3kPlaces: [], p3kBy: [], accidentCauses: [], ppe: {},
                 initialStatus: STATUS_OPTIONS.employee[0].value
             };
-            v.innerHTML = `<div class="accident-toolbar"><div><h2>Catat kecelakaan kerja</h2></div><button class="btn g" onclick="renderList()">Batal</button></div>
-                <form id="accidentForm" class="card" onsubmit="submitNew(event)" novalidate>
-                    <div id="accidentDynamicFields" class="grid g2" style="margin-top:12px"></div>
-                    <div style="display:flex;justify-content:flex-end;margin-top:16px"><button class="btn" type="submit">Simpan kasus</button></div>
-                </form>`;
+            v.innerHTML = `<main class="accident-entry">
+                <div class="accident-entry-top"><button class="btn g" type="button" onclick="renderList()"><i class="fa-solid fa-arrow-left"></i> Kembali</button><span style="color:var(--mut);font-size:12px">Form kecelakaan kerja</span></div>
+                <header class="accident-entry-hero"><div class="accident-hero-content"><span class="accident-form-code"><i class="fa-regular fa-file-lines"></i> MAJ-SHE-F-004</span><h2>Laporan Kecelakaan Kerja</h2><p>Isi laporan secara lengkap agar investigasi dan tindak lanjut dapat dilakukan dengan baik.</p><div class="accident-hero-meta"><span><i class="fa-regular fa-calendar"></i> ${new Date().toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'})}</span><span><i class="fa-solid fa-list-check"></i> 2 halaman form</span><span><i class="fa-solid fa-asterisk" style="font-size:8px"></i> Isian wajib ditandai *</span></div></div></header>
+                <div class="accident-entry-note"><i class="fa-solid fa-circle-info"></i><span>Laporan diserahkan ke seksi HRD paling lambat <b>1 hari setelah kejadian</b>. Simpan progres saat semua isian wajib telah dilengkapi.</span></div>
+                <nav class="accident-sheet-tabs" id="accidentSheetTabs" role="tablist" aria-label="Halaman form kecelakaan"></nav>
+                <div class="accident-progress" id="accidentProgress"><div class="accident-progress-copy"></div><div class="accident-progress-track" role="progressbar" aria-label="Progres isian wajib"><span></span></div></div>
+                <form id="accidentForm" onsubmit="submitNew(event)" novalidate>
+                    <div id="accidentDynamicFields" class="accident-form-sections"></div>
+                    <footer class="accident-form-footer"><small id="accidentFormFooterNote"></small><div class="accident-form-footer-actions" id="accidentFormFooterActions"></div></footer>
+                </form>
+            </main>`;
+            renderAccidentSheetTabs();
+            renderAccidentFormFooter();
             renderNewFields();
         }
 
@@ -344,16 +553,29 @@
             if (!canManage()) return alert('Akses ditolak');
             const kind = formDraft.kind;
             const missing = formConfig.find(field => field.required && !String(formDraft[field.key] || '').trim());
-            if (missing) return alert(`Lengkapi field wajib: ${fieldLabel(missing, kind)}.`);
+            if (missing) {
+                alert(`Lengkapi field wajib: ${fieldLabel(missing, kind)}.`);
+                if(activeFormPage===2&&!PAGE_TWO_SECTIONS.has(missing.section))switchAccidentPage(1);
+                return;
+            }
+            if(activeFormPage===1){switchAccidentPage(2);return;}
             const incidentDate = String(formDraft.incidentDate || '').trim();
             if (!incidentDate) return alert('Tanggal kejadian wajib diisi.');
 
-            const values = Object.fromEntries(formConfig.map(field => [
-                field.key,
-                String(formDraft[field.key] || '').trim()
-            ]));
+            const values = Object.fromEntries(formConfig.map(field => {
+                const value = formDraft[field.key];
+                return [field.key, Array.isArray(value) || (value && typeof value === 'object') ? value : String(value || '').trim()];
+            }));
+            values.colorStatus = ({
+                'Korban dapat bekerja kembali':'Kuning',
+                'Korban mendapat cuti dokter 1 hari dan/atau lebih':'Orange',
+                'Korban dirawat di rumah sakit dan/atau meninggal':'Merah'
+            })[values.injuryStatus] || '';
+            values.lostTime = values.lostValue ? `${values.lostValue} ${values.lostUnit || 'jam'}` : '';
+            values.statusA = 'V';
+            values.statusI = '';
             const now = new Date().toISOString();
-            const status = values.initialStatus;
+            const status = values.initialStatus || 'Dirawat';
             const record = {
                 id: uid(),
                 kind,
@@ -390,7 +612,8 @@
         function filteredRecords() {
             return db.accidents.filter(record =>
                 (filterKind === 'all' || record.kind === filterKind) &&
-                (filterStatus === 'all' || record.status === filterStatus)
+                (filterStatus === 'all' || record.status === filterStatus) &&
+                (filterYear === 'all' || String(record.incidentDate || '').startsWith(`${filterYear}-`))
             ).sort((a, b) => String(b.incidentDate || '').localeCompare(String(a.incidentDate || '')) || String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
         }
 
@@ -453,7 +676,7 @@
                 area && area.b || record.bagian || '',
                 record.supervisor || '',
                 record.chronology || '',
-                record.accidentType || '',
+                record.accidentCategoryOther || record.accidentCategory || record.accidentType || '',
                 record.colorStatus || '',
                 record.statusA || '',
                 record.statusI || '',
@@ -496,45 +719,96 @@
             const records = filteredRecords();
             if (!records.length) return alert('Tidak ada kasus untuk diekspor.');
             if (typeof XL === 'undefined') return alert('Fitur Excel tidak tersedia karena komponen ekspor gagal dimuat.');
-            const border = { l: 'thin', r: 'thin', t: 'thin', b: 'thin' },
-                report = XL.Sheet('Record', { fit: 'width', orientation: 'landscape' });
-            const lastColumn = ACCIDENT_REPORT_HEADERS.length - 1,
-                titleStyle = { font: { sz: 18, b: true }, al: { h: 'center', v: 'center' } },
-                monthStyle = { font: { b: true, color: 'FFFFFF' }, fill: '70AD47', al: { h: 'left', v: 'center' }, bd: border },
-                reportHeader = { font: { b: true, color: 'FFFFFF' }, fill: 'C62828', al: { h: 'center', v: 'center', wrap: true }, bd: border },
-                bodyStyle = { al: { h: 'left', v: 'top', wrap: true }, bd: border };
-            const years = [...new Set(records.map(record => String(record.incidentDate || '').slice(0, 4)).filter(year => /^\d{4}$/.test(year)))];
-            const title = years.length === 1 ? `LAPORAN BULANAN KECELAKAAN KERJA (TAHUN ${years[0]})` : 'LAPORAN BULANAN KECELAKAAN KERJA',
-                filterSummary = `Jenis: ${filterKind === 'all' ? 'Semua jenis' : kindLabel(filterKind)} · Status: ${filterStatus === 'all' ? 'Semua status' : filterStatus}`;
-            report.set(0, 0, title, titleStyle).merge(0, 0, 0, lastColumn);
-            report.set(1, 0, `${filterSummary} · ${records.length} kasus · Dicetak: ${new Date().toLocaleDateString('id-ID')}`, { al: { h: 'center' } }).merge(1, 0, 1, lastColumn);
-            report.rowH(0, 30).rowH(1, 20);
-            const columnWidths = [6, 24, 14, 18, 18, 34, 20, 14, 8, 8, 36, 14, 28, 12, 14, 14, 10, 16, 28];
-            columnWidths.forEach((width, column) => report.colW(column, width));
-            let reportRow = 2;
-            ACCIDENT_REPORT_HEADERS.forEach((label, column) => {
-                report.set(reportRow, column, label, reportHeader);
-                if (ACCIDENT_REPORT_SUBHEADERS[column]) {
-                    report.set(reportRow + 1, column, ACCIDENT_REPORT_SUBHEADERS[column], reportHeader);
-                } else {
-                    report.merge(reportRow, column, reportRow + 1, column);
-                }
-            });
-            report.rowH(reportRow, 24).rowH(reportRow + 1, 28);
-            reportRow += 2;
-            monthlyAccidentGroups(records).forEach(group => {
-                report.set(reportRow, 0, accidentMonthLabel(group.key), monthStyle).merge(reportRow, 0, reportRow, lastColumn).rowH(reportRow, 22);
-                reportRow++;
-                group.items.forEach((record, index) => {
-                    const values = accidentReportRows(record, index + 1);
-                    values.forEach((value, column) => report.set(reportRow, column, value, bodyStyle));
-                    const longestCell = values.reduce((max, value, column) => Math.max(max, String(value || '').split('\n').reduce((lineMax, line) => Math.max(lineMax, Math.ceil(line.length / (columnWidths[column] || 12))), 1)), 1);
-                    report.rowH(reportRow, Math.min(120, Math.max(24, longestCell * 15)));
-                    reportRow++;
+            const years = records.map(record => Number(String(record.incidentDate || '').slice(0, 4))).filter(Number.isFinite);
+            const year = years.length ? Math.max(...years) : new Date().getFullYear(), yearRecords = records.filter(record => String(record.incidentDate || '').startsWith(String(year)));
+            const months = ['JAN','FEB','MAR','APR','MEI','JUN','JUL','AGT','SEP','OKT','NOV','DES'];
+            const monthNames = ['JANUARI','FEBRUARI','MARET','APRIL','MEI','JUNI','JULI','AGUSTUS','SEPTEMBER','OKTOBER','NOVEMBER','DESEMBER'];
+            const colors = { kuning:'FFFF00', orange:'FFC000', merah:'FF0000', hijau:'00B050' };
+            const colorOf = record => {
+                const raw=String(record.colorStatus||'').toLowerCase();
+                if(colors[raw]) return colors[raw];
+                const injury=String(record.injuryStatus||'').toLowerCase();
+                return injury.includes('rumah sakit')||injury.includes('meninggal')?colors.merah:injury.includes('cuti dokter')?colors.orange:colors.kuning;
+            };
+            const monthCases = Array.from({length:12},(_,m)=>yearRecords.filter(record=>Number(String(record.incidentDate||'').slice(5,7))===m+1));
+            const upto = Math.max(1, ...yearRecords.map(record=>Number(String(record.incidentDate||'').slice(5,7))||0));
+            const accByMonth = monthCases.map(list=>list.filter(record=>record.statusA!=='').length);
+            const ringan = monthCases.map(list=>list.filter(record=>colorOf(record)==='FFFF00').length);
+            const sedang = monthCases.map(list=>list.filter(record=>colorOf(record)==='FFC000').length);
+            const berat = monthCases.map(list=>list.filter(record=>colorOf(record)==='FF0000').length);
+            const border={l:'thin',r:'thin',t:'thin',b:'thin'}, center={h:'center',v:'center',wrap:true}, left={h:'left',v:'top',wrap:true};
+            const head={font:{b:true,color:'FFFFFF'},fill:'1F3864',al:center,bd:border};
+            const reportHead={...head,fill:'C62828'};
+            const cell={al:left,bd:border};
+            const style=(fill,txt='000000')=>({font:{b:true,color:txt},fill,al:center,bd:border});
+
+            // SHEET 1 — Performance K3 with monthly totals, safety day and 12 mini calendars.
+            const performance=XL.Sheet('Performance K3',{fit:'page',orientation:'landscape',grid:false,zoom:75});
+            performance.colW(0,3); for(let c=1;c<41;c++) performance.colW(c,4.2);
+            performance.set(0,1,'PERFORMANCE K3',{font:{sz:22,b:true},al:center}).merge(0,1,0,39);
+            performance.set(1,1,'MONITORING KESELAMATAN KERJA',{font:{sz:16,b:true},al:center}).merge(1,1,1,39);
+            const totalAcc=yearRecords.filter(record=>record.statusA!=='').length;
+            const allDates=[...new Set(yearRecords.filter(record=>record.statusA!=='').map(record=>record.incidentDate))].sort();
+            const asOf=new Date(year,upto,0), last=allDates.length?new Date(allDates[allDates.length-1]+'T00:00:00'):new Date(year,0,1);
+            const current=Math.max(0,Math.floor((asOf-last)/86400000));
+            [['BULAN (YTD)',`${monthNames[upto-1]} ${year}`],['SAFETY DAY RECORD (BERJALAN)',`${current} HARI`],['SAFETY DAY RECORD (TERBAIK)',`${current} HARI`],['JUMLAH KECELAKAAN KERJA',totalAcc]].forEach((item,i)=>{performance.set(i+3,1,item[0],{font:{b:true},al:{h:'right',v:'center'}}).merge(i+3,1,i+3,5);performance.set(i+3,6,':',{font:{b:true},al:center});performance.set(i+3,7,item[1],{font:{b:true},al:{h:'left',v:'center'}}).merge(i+3,7,i+3,11);});
+            performance.set(8,1,'BULAN',{...head}).merge(8,1,8,5);performance.set(9,1,'JUMLAH KECELAKAAN',{...head}).merge(9,1,9,5);
+            months.forEach((m,i)=>{performance.set(8,6+i,m,head);performance.set(9,6+i,i<upto?accByMonth[i]:null,{al:center,bd:border});});
+            performance.set(8,18,'TOTAL',head);performance.set(9,18,totalAcc,{al:center,bd:border,font:{b:true}});
+            performance.set(11,1,'STATUS KECELAKAAN (TERKINI)',{font:{b:true}}).merge(11,1,11,5);
+            [['MERAH',berat.reduce((a,b)=>a+b,0),'FF0000'],['ORANGE',sedang.reduce((a,b)=>a+b,0),'FFC000'],['KUNING',ringan.reduce((a,b)=>a+b,0),'FFFF00'],['HIJAU',0,'00B050']].forEach((row,i)=>{const r=12+i;performance.set(r,1,row[0],{al:{h:'right',v:'center'}}).merge(r,1,r,4);performance.set(r,5,':',{al:center});performance.set(r,6,row[1],{al:center,bd:border});performance.set(r,7,'',{fill:row[2],bd:border});});
+            const weekdays=['MIN','SEN','SEL','RAB','KAM','JUM','SAB'];
+            for(let m=0;m<12;m++){
+                const blockRow=18+Math.floor(m/4)*10, blockCol=1+(m%4)*10;
+                performance.set(blockRow,blockCol,`${monthNames[m]} ${year}`,{font:{b:true,color:'FFFFFF'},fill:'1F3864',al:center,bd:border}).merge(blockRow,blockCol,blockRow,blockCol+6);
+                weekdays.forEach((d,i)=>performance.set(blockRow+1,blockCol+i,d,{font:{b:true},fill:'D9E2F3',al:center,bd:border}));
+                const offset=new Date(year,m,1).getDay(), days=new Date(year,m+1,0).getDate();
+                for(let d=1;d<=42;d++){const day=d-offset, r=blockRow+2+Math.floor((d-1)/7),c=blockCol+(d-1)%7;if(day>0&&day<=days){const hit=monthCases[m].find(record=>Number(String(record.incidentDate||'').slice(8,10))===day);performance.set(r,c,day,hit?{font:{b:true,color:colorOf(hit)==='FF0000'?'FFFFFF':'000000'},fill:colorOf(hit),al:center,bd:border}:{al:center,bd:border});}else performance.set(r,c,'',{al:center,bd:border});}
+            }
+
+            // SHEET 2 — Record in the same monthly, two-level header layout.
+            const report=XL.Sheet(`Record ${year}`,{fit:'width',orientation:'landscape',grid:false});
+            const widths=[6,25,12,18,16,35,24,13,6,6,38,22,14,25,12,15,18,11,10,12,16,15,26]; widths.forEach((w,i)=>report.colW(i,w));
+            const headers=['NO','NAMA KORBAN','TANGGAL','BAGIAN','ATASAN','KRONOLOGI','JENIS KECELAKAAN','STATUS','','','TINDAKAN','','TARGET','EVIDANCE PERBAIKAN','BIAYA','LOST TIME','','LAMA KERJA','','USIA','JAM KECELAKAAN (WIB)','KETERANGAN',''];
+            const subs=['','NIK','KEJADIAN','(SEKSI)','YBS','','','WARNA','A','I','PERBAIKAN DAN PENCEGAHAN','','','','','','','(BLN)','','','','',''];
+            report.set(0,0,`LAPORAN BULANAN KESELAMATAN KERJA (TAHUN ${year})`,{font:{sz:20,b:true},al:center}).merge(0,0,2,22);
+            report.set(4,1,`MONTH TO DATE : ${monthNames[upto-1]} ${year}`,{font:{b:true}}).merge(4,1,4,3);
+            headers.forEach((h,c)=>{if(h)report.set(5,c,h,reportHead);if(subs[c])report.set(6,c,subs[c],reportHead);if(!subs[c]&&h&&![15,21].includes(c))report.merge(5,c,6,c);});
+            [[7,9],[10,11],[15,16],[17,18],[21,22]].forEach(([a,b])=>report.set(5,a,headers[a],reportHead).merge(5,a,5,b));
+            [[10,11],[15,16],[17,18],[21,22]].forEach(([a,b])=>report.set(6,a,subs[a],reportHead).merge(6,a,6,b));
+            let rr=7,no=0;
+            for(let m=0;m<upto;m++){
+                report.set(rr,0,`${monthNames[m]} ${year}`,{font:{b:true},fill:'70AD47',al:center,bd:border}).merge(rr,0,rr,22);rr++;
+                if(!monthCases[m].length){report.set(rr,0,'',cell).merge(rr,0,rr+2,0);report.set(rr,1,'ZERO ACCIDENT',{font:{b:true},al:center,bd:border}).merge(rr,1,rr+2,1);for(let c=2;c<23;c++)report.set(rr,c,'',cell).merge(rr,c,rr+2,c);rr+=3;continue;}
+                monthCases[m].forEach(record=>{
+                    no++;const r=rr, r2=rr+2;const name=record.subject||'';
+                    const getArea=accidentArea(record); const area=getArea&&getArea.b||'';
+                    const action=[record.correctiveAction,record.correctivePic?`PIC: ${record.correctivePic}`:''].filter(Boolean).join('\n');
+                    const vals={2:record.incidentDate||'',3:area,4:record.supervisor||'',5:record.chronology||'',6:record.accidentCategoryOther||record.accidentCategory||record.accidentType||'',7:record.colorStatus||'',8:record.statusA?'V':'',9:record.statusI?'V':'',10:action,12:record.targetDate||record.preventiveSchedule||'',13:record.repairEvidence&&record.repairEvidence.startsWith('data:image/')?'Foto terlampir':record.repairEvidence||'',14:record.cost||'',15:record.lostTime||'',17:record.employmentMonths?`${record.employmentMonths} Bulan`:record.tenurePosition||'',19:record.age?`${record.age} th`: '',20:record.incidentTime||'',21:record.description||record.safetyViolation||''};
+                    report.set(r,0,String(no).padStart(2,'0'),{al:center,bd:border}).merge(r,0,r2,0);
+                    report.set(r,1,name,{al:{h:'left',v:'bottom',wrap:true},bd:border});report.set(r+1,1,record.victimNIK||'',{al:left,bd:border});report.set(r+2,1,'',{al:left,bd:border});
+                    for(let c=2;c<=9;c++){const fill=c===7?colorOf(record):undefined;report.set(r,c,vals[c]??'',{al:c===5?left:center,bd:border,...(fill?{fill}:{})}).merge(r,c,r2,c);}
+                    report.set(r,10,vals[10]||'',{al:left,bd:border}).merge(r,10,r2,11);
+                    [[12,12],[13,13],[14,14],[15,16],[17,18],[19,19],[20,20],[21,22]].forEach(([a,b])=>report.set(r,a,vals[a]??'',{al:a===21?left:center,bd:border}).merge(r,a,r2,b));
+                    report.rowH(r,30).rowH(r+1,26).rowH(r+2,26);rr+=3;
                 });
-            });
-            report.name = years.length === 1 ? `Record ${years[0]}` : 'Record';
-            XL.download('Laporan Kecelakaan Kerja.xlsx', { sheets: [report] });
+            }
+            report.freeze={x:2,y:7};
+
+            // SHEET 3 — repaired, readable table and native clustered column chart.
+            const graph=XL.Sheet('Grafik Jumlah Kecelakaan',{fit:'page',orientation:'landscape',grid:false});
+            graph.colW(0,3).colW(1,24);for(let c=2;c<14;c++)graph.colW(c,10);graph.colW(14,12);
+            graph.set(0,1,`JUMLAH KECELAKAAN PT. MAJ ${year}`,{font:{sz:16,b:true,color:'1F3864'},al:{h:'left',v:'center'}}).merge(0,1,0,14);
+            graph.set(2,1,'STATUS KECELAKAAN',head).merge(2,1,3,1);graph.set(2,2,'JUMLAH KECELAKAAN',head).merge(2,2,2,13);graph.set(2,14,'TOTAL',head).merge(2,14,3,14);
+            months.forEach((m,i)=>graph.set(3,2+i,`${m} ${String(year).slice(-2)}`,{font:{b:true},fill:'D9E2F3',al:center,bd:border}));
+            [['RINGAN',ringan,'FFFF00'],['SEDANG',sedang,'FFC000'],['BERAT',berat,'FF0000']].forEach(([label,data,fill],i)=>{const r=4+i;graph.set(r,1,label,style(fill,fill==='FF0000'?'FFFFFF':'000000'));data.forEach((n,m)=>graph.set(r,2+m,m<upto?n:null,{al:center,bd:border}));graph.set(r,14,data.reduce((a,b)=>a+b,0),{font:{b:true},fill:'F2F2F2',al:center,bd:border});});
+            graph.set(7,1,'TOTAL',{font:{b:true},fill:'F2F2F2',al:center,bd:border});for(let m=0;m<12;m++)graph.set(7,2+m,m<upto?ringan[m]+sedang[m]+berat[m]:null,{font:{b:true},fill:'F2F2F2',al:center,bd:border});graph.set(7,14,totalAcc,{font:{b:true},fill:'D9E2F3',al:center,bd:border});
+            graph.set(8,1,'RINGAN = KUNING · SEDANG = ORANGE · BERAT = MERAH',{font:{sz:9,color:'595959'},al:{h:'left',v:'center'}}).merge(8,1,8,14);
+            ['Q','R','S','T'].forEach((_,i)=>graph.colW(16+i,0));
+            graph.set(11,16,'BULAN');graph.set(11,17,'RINGAN');graph.set(11,18,'SEDANG');graph.set(11,19,'BERAT');
+            months.forEach((m,i)=>{graph.set(12+i,16,m);graph.set(12+i,17,ringan[i]);graph.set(12+i,18,sedang[i]);graph.set(12+i,19,berat[i]);});
+            graph.chart({sheet:'Grafik Jumlah Kecelakaan',catCol:'Q',r1:13,r2:24,hr:12,cats:months, title:`JUMLAH KECELAKAAN PT. MAJ ${year}`,gapWidth:110,series:[{col:'R',name:'RINGAN',vals:ringan,color:'FFC000'},{col:'S',name:'SEDANG',vals:sedang,color:'ED7D31'},{col:'T',name:'BERAT',vals:berat,color:'C00000'}]},18,170,950,420);
+            XL.download(`Laporan Bulanan Kecelakaan Kerja ${year}.xlsx`,{sheets:[performance,report,graph]});
         }
 
         function exportPdf() {
@@ -576,12 +850,14 @@
 
         function renderList() {
             const statusFilterOptions = [...new Set(Object.values(STATUS_OPTIONS).flat().map(option => option.value))],
+                yearFilterOptions = [...new Set(db.accidents.map(record => String(record.incidentDate || '').slice(0,4)).filter(year => /^\d{4}$/.test(year)))].sort().reverse(),
                 records = filteredRecords();
             v.innerHTML = `<div class="accident-toolbar"><div><h2>Daftar kasus</h2><p style="color:var(--mut);margin:4px 0 0">${records.length} kasus ditampilkan dari ${db.accidents.length}</p></div><div class="accident-export-actions">${mayExportReports() ? '<button class="btn g s" onclick="exportExcel()">Export Excel</button><button class="btn g s" onclick="exportPdf()">Export PDF</button>' : ''}${canManage() ? '<button class="btn" onclick="openNew()">+ Catat kecelakaan</button>' : ''}</div></div>
                 <div class="card">
                     <div class="accident-filters">
                         <div><label for="filterKind">Jenis pencatatan</label><select id="filterKind" onchange="filterKind=this.value;renderList()"><option value="all" ${filterKind === 'all' ? 'selected' : ''}>Semua jenis</option>${Object.entries(KIND_LABELS).map(([key, label]) => `<option value="${key}" ${filterKind === key ? 'selected' : ''}>${label}</option>`).join('')}</select></div>
                         <div><label for="filterStatus">Status kasus</label><select id="filterStatus" onchange="filterStatus=this.value;renderList()"><option value="all" ${filterStatus === 'all' ? 'selected' : ''}>Semua status</option>${statusFilterOptions.map(status => `<option value="${esc(status)}" ${filterStatus === status ? 'selected' : ''}>${esc(status)}</option>`).join('')}</select></div>
+                        <div><label for="filterYear">Tahun laporan</label><select id="filterYear" onchange="filterYear=this.value;renderList()"><option value="all" ${filterYear === 'all' ? 'selected' : ''}>Semua tahun</option>${yearFilterOptions.map(year => `<option value="${year}" ${filterYear === year ? 'selected' : ''}>${year}</option>`).join('')}</select></div>
                     </div>
                     <div class="tw"><table><thead><tr><th>Tanggal</th><th>Jenis</th><th>Karyawan / Lokasi</th><th>Keparahan</th><th>Nomor Mesin</th><th>Status</th><th></th></tr></thead><tbody>
                         ${records.map(record => `<tr><td>${esc(record.incidentDate || '-')}</td><td><span class="case-badge ${record.kind === 'location' ? 'location' : 'employee'}">${kindLabel(record.kind)}</span></td><td>${esc(listSummary(record))}</td><td><span class="severity-badge">${esc(record.severity || '-')}</span></td><td>${esc(record.machineNumber || '-')}</td><td><span class="case-status ${isDoneStatus(record.status) ? 'done' : ''}">${esc(statusLabel(record.kind, record.status))}</span></td><td><button class="btn g s" onclick="openDetail(${jsArg(record.id)})">Detail</button></td></tr>`).join('') || `<tr><td colspan="7" style="text-align:center;color:var(--mut);padding:24px">Tidak ada kasus untuk filter ini.</td></tr>`}
@@ -604,7 +880,9 @@
                 return `<div class="case-field"><small>${esc(fieldLabel(field, record.kind))}</small><a href="${esc(value)}" target="_blank" rel="noopener" download>${content}</a></div>`;
             }
             if (value == null || value === '') return '';
-            const shown = ['select', 'department', 'area'].includes(field.type) ? displaySelectValue(field, record) : value;
+            let shown = ['select', 'department', 'area'].includes(field.type) ? displaySelectValue(field, record) : value;
+            if (Array.isArray(value)) shown = value.join(', ');
+            if (field.type === 'ppe' && value && typeof value === 'object') shown = Object.entries(value).filter(([key]) => key !== 'otherName').map(([key, item]) => `${key}: dipakai ${item.worn || '-'}, tidak standard ${item.standard || '-'}`).concat(value.otherName ? [`Lain-lain: ${value.otherName}`] : []).join('\n');
             return `<div class="case-field"><small>${esc(fieldLabel(field, record.kind))}</small><div style="white-space:pre-wrap">${esc(shown)}</div></div>`;
         }
 
