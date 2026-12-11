@@ -41,6 +41,13 @@
         .user-dialog-actions { position: sticky; bottom: -22px; background: var(--card, #fff); padding: 14px 0 2px; margin-top: 18px; border-top: 1px solid var(--bd, #dfe4ec); }
         .user-dialog-actions .btn { min-width: 92px; min-height: 44px; }
         .user-access { color: var(--mut, #6b7a90); white-space: nowrap; }
+        .user-import-drop { display: flex; min-height: 120px; align-items: center; justify-content: center; flex-direction: column; gap: 6px; padding: 18px; border: 2px dashed var(--bd, #dfe4ec); border-radius: 12px; background: var(--card, #fff); text-align: center; cursor: pointer; }
+        .user-import-drop:hover { border-color: var(--pri2, #60a5fa); background: rgba(37, 99, 235, .04); }
+        .user-import-preview { overflow-x: auto; margin-top: 14px; }
+        .user-import-preview table { min-width: 620px; }
+        .user-import-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
+        .user-import-summary > div { padding: 12px; border-radius: 10px; background: rgba(37, 99, 235, .06); }
+        .user-import-result { padding: 16px; border: 1px solid #a7f3d0; border-radius: 12px; background: #ecfdf5; color: #065f46; }
         @media (max-width: 640px) {
             .users-heading, .users-toolbar { align-items: stretch; flex-direction: column; }
             .users-toolbar input { max-width: none; }
@@ -51,6 +58,7 @@
             .scope-group summary { min-height: 44px; }
             .scope-options label { min-height: 44px; align-items: center; }
             .user-dialog-actions { bottom: -22px; }
+            .user-import-summary { grid-template-columns: 1fr; }
         }
     </style>
 </head>
@@ -64,6 +72,8 @@
     <script src="../js/auth.js"></script>
     <script src="../js/permissions.js"></script>
     <script src="../js/store.js"></script>
+    <script src="../js/xlsx-lite.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <script>
         if (!guard() || !guardAdmin()) throw new Error('Akses ditolak');
         topbar('👥 Manajemen User', true);
@@ -79,6 +89,7 @@
         const roleChecks = (selected, prefix) => ROLE_DEFINITIONS.map(role => `<label class="user-role-option"><input type="checkbox" class="${prefix}_role" value="${role.id}" ${selected.includes(role.id) ? 'checked' : ''} onchange="rolesChanged()"><span><b>${esc(role.label)}</b><small>${esc(role.description)}</small></span></label>`).join('');
         const checkedValues = selector => [...document.querySelectorAll(selector + ':checked')].map(input => input.value);
         const selectedRoles = prefix => checkedValues(`.${prefix}_role`);
+        let importState = null;
 
         function render() {
             v.innerHTML = `<section class="card users-heading"><div><h2 style="margin:0">Manajemen User</h2><p>Kelola akun, peran, dan akses modul.</p></div></section>
@@ -89,8 +100,8 @@
 
         function renderUsers() {
             document.getElementById('tabContent').innerHTML = `<section class="card">
-                <div class="users-toolbar"><div><h3 style="margin:0">Daftar pengguna <span id="userCount" class="user-hint"></span></h3></div><button class="btn" onclick="openEditor()">+ Tambah pengguna</button></div>
-                <input id="userSearch" type="search" placeholder="Cari nama, username, atau peran" oninput="filterUsers()" style="margin-bottom:12px">
+                <div class="users-toolbar"><div><h3 style="margin:0">Daftar pengguna <span id="userCount" class="user-hint"></span></h3></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn g" onclick="openUserImport()">Impor Excel Karyawan</button><button class="btn" onclick="openEditor()">+ Tambah pengguna</button></div></div>
+                <input id="userSearch" type="search" placeholder="Cari nama, NIK, atau peran" oninput="filterUsers()" style="margin-bottom:12px">
                 <div class="tw"><table><thead><tr><th>Pengguna</th><th>Peran</th><th>Bagian</th><th>Akses</th><th></th></tr></thead><tbody id="userRows"></tbody></table></div>
                 <p id="emptyUsers" class="user-hint" style="display:none;text-align:center;padding:18px">Tidak ada pengguna yang cocok.</p>
               </section>`;
@@ -99,11 +110,11 @@
 
         function filterUsers() {
             const query = (document.getElementById('userSearch')?.value || '').trim().toLowerCase();
-            const visible = db.users.filter(user => [user.username || user.nik, user.nama, user.divisi, ...accountRoles(user).map(role => ROLE_LABELS[role] || role)].join(' ').toLowerCase().includes(query));
+            const visible = db.users.filter(user => [user.nik, user.nama, user.divisi, ...accountRoles(user).map(role => ROLE_LABELS[role] || role)].join(' ').toLowerCase().includes(query));
             document.getElementById('userRows').innerHTML = visible.map(user => {
                 const roles = accountRoles(user), modules = moduleList().filter(module => canAccessModule(user, module.id, db));
                 const accessNames = modules.map(module => module.name).join(', ') || 'Tidak ada akses';
-                return `<tr><td><b>${esc(user.nama)}</b>${user.nik === me().nik ? ' <span class="chip">Anda</span>' : ''}<br><small>${esc(user.username || user.nik)}</small></td>
+                return `<tr><td><b>${esc(user.nama)}</b>${user.nik === me().nik ? ' <span class="chip">Anda</span>' : ''}<br><small>NIK: ${esc(user.nik)}</small></td>
                   <td>${roles.map(role => `<span class="chip ${role === 'admin' ? 'c5' : ''}">${esc(ROLE_LABELS[role])}</span>`).join(' ') || '-'}</td>
                   <td>${esc(user.divisi || '-')}</td><td><span class="user-access" title="${esc(accessNames)}">${modules.length} modul</span></td>
                   <td style="white-space:nowrap"><button class="btn g s" onclick="ed('${esc(user.nik)}')">Atur</button> <button class="btn r s" aria-label="Hapus ${esc(user.nama)}" onclick="del('${esc(user.nik)}')">Hapus</button></td></tr>`;
@@ -122,7 +133,7 @@
             dg.setAttribute('aria-labelledby', 'userDialogTitle');
             dg.innerHTML = `<h3 id="userDialogTitle">${user ? 'Atur pengguna' : 'Tambah pengguna'}</h3><p class="user-hint">Isi identitas, pilih peran, lalu atur scope area dan modul yang boleh diakses.</p>
               <div class="user-fields">
-                <div><label for="eUsername">Username</label><input id="eUsername" value="${esc(user ? user.username || user.nik : '')}" autocomplete="username" placeholder="mis. operator.she"></div>
+                <div><label for="eNik">NIK</label><input id="eNik" value="${esc(user ? user.nik : '')}" autocomplete="username" placeholder="Masukkan NIK"></div>
                 <div><label for="eNama">Nama</label><input id="eNama" value="${esc(user ? user.nama : '')}" autocomplete="name"></div>
                 <div><label for="eDivisi">Bagian <small>(opsional)</small></label><input id="eDivisi" value="${esc(user && user.divisi || '')}" placeholder="Mis. PPC"></div>
                 <div><label for="ePass">${user ? 'Password baru (opsional)' : 'Password'}</label><input id="ePass" type="password" autocomplete="new-password" ${user ? '' : 'placeholder="Minimal 4 karakter"' }></div>
@@ -136,6 +147,184 @@
         }
 
         function ed(nik) { openEditor(nik); }
+
+        function openUserImport() {
+            if (typeof XLSX === 'undefined') return alert('Pembaca Excel belum tersedia. Muat ulang halaman atau periksa koneksi internet.');
+            importState = null;
+            dg.className = 'user-dialog';
+            dg.setAttribute('aria-labelledby', 'userImportTitle');
+            dg.innerHTML = `<h3 id="userImportTitle">Impor Excel Karyawan</h3>
+              <p class="user-hint">Gunakan template agar kolom sesuai. Akun baru dibuat dengan password awal sama dengan NIK dan peran PIC Area bila kolom PIC Area bernilai Ya.</p>
+              <div style="margin-top:16px">
+                <h4>1. Unduh template</h4>
+                <button type="button" class="btn g" onclick="downloadUserTemplate()">Unduh Template Excel (.xlsx)</button>
+              </div>
+              <div style="margin-top:16px">
+                <h4>2. Isi data karyawan</h4>
+                <p class="user-hint">Isi mulai baris 4. Kolom PIC Area dapat diisi Ya/Tidak; nilai Ya akan memberi peran PIC Area.</p>
+              </div>
+              <div style="margin-top:16px">
+                <h4>3. Unggah file</h4>
+                <input id="userImportFile" type="file" accept=".xlsx,.xls,.csv" hidden onchange="loadUserImport(this)">
+                <label class="user-import-drop" for="userImportFile" ondragover="event.preventDefault()" ondrop="dropUserImport(event)">
+                  <b>Pilih file atau tarik ke sini</b>
+                  <small class="user-hint">Format .xlsx, .xls, atau .csv</small>
+                </label>
+                <p id="userImportFileName" class="user-hint" style="display:none"></p>
+              </div>
+              <div id="userImportPreview"></div>
+              <div class="user-dialog-actions"><button class="btn g" onclick="dg.close()">Tutup</button></div>`;
+            dg.showModal();
+        }
+
+        function downloadUserTemplate() {
+            if (typeof XL === 'undefined') return alert('Pembuat template Excel belum dimuat.');
+            const headers = ['NIK', 'Nama', 'PIC Area'];
+            const border = { l: 'thin', r: 'thin', t: 'thin', b: 'thin' };
+            const headerStyle = { font: { b: 1, color: 'FFFFFF' }, fill: '315B9D', al: { h: 'center', v: 'center', wrap: 1 }, bd: border };
+            const sheet = XL.Sheet('Data Karyawan', { fit: 'width' });
+            const titleStyle = { font: { sz: 16, b: 1, color: 'FFFFFF' }, fill: '315B9D', al: { h: 'center', v: 'center' } };
+            headers.forEach((_, column) => sheet.set(0, column, column === 0 ? 'Data Karyawan' : '', {
+                ...titleStyle,
+                bd: { l: column === 0 ? 'medium' : undefined, r: column === headers.length - 1 ? 'medium' : undefined, t: 'medium', b: 'medium' }
+            }));
+            sheet.merge(0, 0, 0, headers.length - 1);
+            sheet.rowH(0, 34);
+            sheet.rowH(1, 12);
+            headers.forEach((header, column) => {
+                sheet.set(2, column, header, headerStyle);
+                sheet.colW(column, column === 1 ? 30 : 22);
+            });
+            sheet.rowH(2, 26);
+            for (let row = 3; row <= 22; row++) {
+                headers.forEach((_, column) => sheet.set(row, column, '', { bd: border, al: { v: 'center' } }));
+                sheet.rowH(row, 22);
+            }
+            const guide = XL.Sheet('Petunjuk', { fit: 'width' });
+            [
+                ['Kolom', 'Panduan pengisian'],
+                ['NIK', 'Wajib diisi, unik, dan terdiri dari 3–30 karakter huruf/angka/titik/garis bawah/tanda hubung.'],
+                ['Nama', 'Wajib diisi sesuai nama karyawan.'],
+                ['PIC Area', 'Isi Ya jika karyawan berperan sebagai PIC Area; isi Tidak atau kosong untuk peran Petugas SHE.'],
+                ['Catatan', 'Isi data pada sheet Data Karyawan mulai baris 4. Password awal akun baru sama dengan NIK.']
+            ].forEach((row, rowIndex) => row.forEach((value, column) =>
+                guide.set(rowIndex, column, value, rowIndex === 0 ? headerStyle : { bd: border, al: { v: 'center', wrap: 1 } })
+            ));
+            guide.colW(0, 24);
+            guide.colW(1, 86);
+            for (let row = 1; row < 5; row++) guide.rowH(row, 34);
+            XL.download('Template Import Karyawan.xlsx', { sheets: [sheet, guide] });
+        }
+
+        function dropUserImport(event) {
+            event.preventDefault();
+            const input = document.getElementById('userImportFile'), files = event.dataTransfer && event.dataTransfer.files;
+            if (!input || !files || !files.length) return;
+            input.files = files;
+            loadUserImport(input);
+        }
+
+        const userImportHeaderKey = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+        const userImportNikKey = value => String(value || '').trim().toLowerCase();
+        const isPicAreaValue = value => ['ya', 'y', '1', 'true', 'aktif', 'picarea'].includes(userImportHeaderKey(value));
+
+        function findUserImportHeaderRow(rows) {
+            return rows.slice(0, 40).findIndex(row => {
+                const headers = row.map(userImportHeaderKey);
+                return headers.includes('nik') && headers.includes('nama') && headers.includes('picarea');
+            });
+        }
+
+        function loadUserImport(input) {
+            const file = input.files && input.files[0];
+            if (!file) return;
+            const fileName = document.getElementById('userImportFileName');
+            if (fileName) {
+                fileName.textContent = `File dipilih: ${file.name}`;
+                fileName.style.display = 'block';
+            }
+            if (!/\.(xlsx|xls|csv)$/i.test(file.name)) return alert('Pilih file .xlsx, .xls, atau .csv.');
+            if (typeof XLSX === 'undefined') return alert('Pembaca Excel belum tersedia. Muat ulang halaman atau periksa koneksi internet.');
+            const reader = new FileReader();
+            reader.onerror = () => alert('File Excel gagal dibaca.');
+            reader.onload = () => {
+                try {
+                    const workbook = XLSX.read(reader.result, { type: 'array', cellDates: true });
+                    const sheetName = workbook.SheetNames.find(name => {
+                        const rows = XLSX.utils.sheet_to_json(workbook.Sheets[name], { header: 1, defval: '', raw: false });
+                        return findUserImportHeaderRow(rows) >= 0;
+                    });
+                    if (!sheetName) return alert('Tidak ditemukan sheet dengan header NIK, Nama, dan PIC Area.');
+                    const rows = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { header: 1, defval: '', raw: false });
+                    const headerRow = findUserImportHeaderRow(rows);
+                    const headers = rows[headerRow].map(userImportHeaderKey);
+                    const indices = { nik: headers.indexOf('nik'), nama: headers.indexOf('nama'), picArea: headers.indexOf('picarea') };
+                    importState = { fileName: file.name, sheetName, headerRow, rows: rows.slice(headerRow + 1), indices };
+                    renderUserImportPreview();
+                } catch (error) {
+                    alert(`File Excel tidak dapat diproses: ${error.message || error}`);
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        function previewUserImportRows() {
+            if (!importState) return [];
+            const existingNiks = new Set(db.users.map(user => userImportNikKey(user.nik)));
+            const fileNiks = new Set();
+            return importState.rows.map((row, index) => {
+                if (!row.some(value => String(value ?? '').trim())) return null;
+                const nik = String(row[importState.indices.nik] ?? '').trim();
+                const nama = String(row[importState.indices.nama] ?? '').trim();
+                const picArea = isPicAreaValue(row[importState.indices.picArea]);
+                const errors = [];
+                if (!nik || !nama) errors.push('NIK atau Nama kosong');
+                if (nik && !/^[A-Za-z0-9._-]{3,30}$/.test(nik)) errors.push('Format NIK tidak valid');
+                const nikKey = userImportNikKey(nik);
+                if (nikKey && existingNiks.has(nikKey)) errors.push('NIK sudah terdaftar');
+                else if (nikKey && fileNiks.has(nikKey)) errors.push('NIK duplikat dalam file');
+                else if (nikKey) fileNiks.add(nikKey);
+                return { rowNumber: index + importState.headerRow + 2, nik, nama, picArea, errors, valid: !errors.length };
+            }).filter(Boolean);
+        }
+
+        function renderUserImportPreview() {
+            const target = document.getElementById('userImportPreview');
+            if (!target || !importState) return;
+            const rows = previewUserImportRows(), valid = rows.filter(row => row.valid), invalid = rows.filter(row => !row.valid);
+            const sample = (invalid.length ? invalid : rows).slice(0, 10).map(row =>
+                `<tr><td>${row.rowNumber}</td><td>${esc(row.nik || '-')}</td><td>${esc(row.nama || '-')}</td><td>${row.picArea ? 'Ya' : 'Tidak'}</td><td>${row.valid ? '<span class="chip">Siap diimpor</span>' : `<span class="chip c5">${esc(row.errors.join(', '))}</span>`}</td></tr>`
+            ).join('');
+            target.innerHTML = `<div class="user-import-summary"><div><b>${rows.length}</b><br><small>Baris data</small></div><div><b>${valid.length}</b><br><small>Siap diimpor</small></div><div><b>${invalid.length}</b><br><small>Dilewati</small></div></div>
+              <div class="user-import-preview"><table><thead><tr><th>Baris</th><th>NIK</th><th>Nama</th><th>PIC Area</th><th>Hasil</th></tr></thead><tbody>${sample}</tbody></table></div>
+              <p class="user-hint">Akun baru memakai NIK sebagai password awal. NIK yang sudah terdaftar atau duplikat tidak akan ditimpa.</p>
+              <div class="user-dialog-actions"><button class="btn g" onclick="dg.close()">Batal</button><button class="btn" onclick="commitUserImport()" ${valid.length ? '' : 'disabled'}>Impor ${valid.length} Karyawan</button></div>`;
+        }
+
+        function commitUserImport() {
+            if (!importState) return;
+            const rows = previewUserImportRows(), accepted = rows.filter(row => row.valid);
+            if (!accepted.length) return alert('Tidak ada baris valid untuk diimpor.');
+            const previousUsers = db.users;
+            db.users = db.users.slice();
+            accepted.forEach(row => db.users.push({
+                nik: row.nik,
+                username: row.nik,
+                nama: row.nama,
+                passwordHash: hashPassword(row.nik),
+                roles: row.picArea ? ['pic_area'] : ['petugas_she'],
+                role: row.picArea ? 'pic_area' : 'petugas_she',
+                scope: emptyScope(),
+                moduleIds: []
+            }));
+            if (!save(db)) {
+                db.users = previousUsers;
+                return;
+            }
+            const target = document.getElementById('userImportPreview');
+            if (target) target.innerHTML = `<div class="user-import-result"><h4 style="margin-top:0">Impor berhasil</h4><p>${accepted.length} karyawan ditambahkan dan ${rows.length - accepted.length} baris dilewati.</p><div style="text-align:right;margin-top:14px"><button class="btn" onclick="dg.close()">Selesai</button></div></div>`;
+            renderUsers();
+        }
 
         function renderScopes(roles) {
             const host = document.getElementById('scopeFields');
@@ -208,14 +397,14 @@
 
         function saveEditor() {
             const creating = editor.creating, user = editor.user;
-            const username = document.getElementById('eUsername').value.trim();
+            const nik = document.getElementById('eNik').value.trim();
             const nama = document.getElementById('eNama').value.trim();
             const divisi = document.getElementById('eDivisi').value.trim();
             const pass = document.getElementById('ePass').value;
             const roles = selectedRoles('edit');
-            if (!username || !nama) return alert('Username dan nama wajib diisi.');
-            if (!/^[A-Za-z0-9._-]{3,30}$/.test(username)) return alert('Username harus 3–30 karakter dan hanya boleh berisi huruf, angka, titik, garis bawah, atau tanda hubung.');
-            if (db.users.some(item => String(item.username || item.nik).toLowerCase() === username.toLowerCase() && (!user || item.nik !== user.nik))) return alert('Username sudah terdaftar.');
+            if (!nik || !nama) return alert('NIK dan nama wajib diisi.');
+            if (!/^[A-Za-z0-9._-]{3,30}$/.test(nik)) return alert('NIK harus 3–30 karakter dan hanya boleh berisi huruf, angka, titik, garis bawah, atau tanda hubung.');
+            if (db.users.some(item => String(item.nik).toLowerCase() === nik.toLowerCase() && (!user || item.nik !== user.nik))) return alert('NIK sudah terdaftar.');
             if (pass.length && pass.length < 4) return alert('Password minimal 4 karakter.');
             if (creating && !pass.length) return alert('Password wajib diisi.');
             if (!roles.length) return alert('Pilih minimal satu peran.');
@@ -234,10 +423,10 @@
                 ? [...new Set([...selectedModuleIds, ...retainedArchivedIds].filter(id => validModuleIds.has(id)))]
                 : [];
             const oldModulePics = JSON.parse(JSON.stringify(db.moduleAreaPics || {}));
-            const target = creating ? { nik: username, username, nama, divisi, roles, role: roles[0], scope: JSON.parse(JSON.stringify(editor.scope)) } : user;
+            const target = creating ? { nik, username: nik, nama, divisi, roles, role: roles[0], scope: JSON.parse(JSON.stringify(editor.scope)) } : user;
             const previous = creating ? null : JSON.parse(JSON.stringify(target));
-            target.nik = username;
-            target.username = username;
+            target.nik = nik;
+            target.username = nik;
             target.nama = nama;
             target.divisi = divisi;
             target.roles = roles;
@@ -247,8 +436,8 @@
             target.scope.aparAreaIds = roles.includes('petugas_she') ? (document.querySelector('.scope_apar') ? checkedValues('.scope_apar') : editor.scope.aparAreaIds || []) : roles.includes('petugas_apar') ? editor.scope.aparAreaIds || [] : [];
             target.scope.patrolAreaIds = roles.includes('supervisor') ? (document.querySelector('.scope_patrol') ? checkedValues('.scope_patrol') : editor.scope.patrolAreaIds || []) : [];
             target.scope.picAreaIds = target.scope.picAreaIds || [];
-            if (oldNik && oldNik !== username) Object.values(db.moduleAreaPics || {}).forEach(assignments => {
-                Object.keys(assignments).forEach(areaId => { if (assignments[areaId] === oldNik) assignments[areaId] = username; });
+            if (oldNik && oldNik !== nik) Object.values(db.moduleAreaPics || {}).forEach(assignments => {
+                Object.keys(assignments).forEach(areaId => { if (assignments[areaId] === oldNik) assignments[areaId] = nik; });
             });
             if (pass) target.passwordHash = hashPassword(pass);
             delete target.pass;
@@ -271,7 +460,7 @@
             if (nik === me().nik) return alert('Akun yang sedang dipakai tidak bisa dihapus.');
             if (isAdminAccount(user) && adminCount() <= 1) return alert('Harus ada minimal satu Admin SHE.');
             if (assignedModulePicAreas(db, nik).length) return alert('Pengguna masih menjadi PIC pada satu atau beberapa modul. Pindahkan penugasan dari tab PIC Area modul terlebih dahulu.');
-            if (!confirm(`Hapus akun ${user.nama} (${user.username || user.nik})?`)) return;
+            if (!confirm(`Hapus akun ${user.nama} (NIK: ${user.nik})?`)) return;
             const previousUsers = db.users;
             const previousModuleAreaPics = JSON.parse(JSON.stringify(db.moduleAreaPics || {}));
             db.users = db.users.filter(item => item.nik !== nik);

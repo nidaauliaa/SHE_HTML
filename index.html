@@ -37,7 +37,7 @@
                     <div class="login-subtitle">Masuk ke akun SHE New Armada</div>
                 </div></div>
                 <div id="loginFields">
-                    <label for="nik">Username</label><input id="nik" placeholder="mis. admin.she" autocomplete="username" autofocus>
+                    <label for="nik">NIK</label><input id="nik" placeholder="Masukkan NIK" autocomplete="username" autofocus>
                     <label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password">
                     <div class="err" id="err"></div><button class="btn" style="width:100%" onclick="go()">Masuk</button>
                     <details class="login-demo">
@@ -83,8 +83,8 @@
         }
         function go() {
             const nikInput = document.getElementById('nik'), passwordInput = document.getElementById('pw');
-            const u = load().users.find(x => String(x.username || x.nik).toLowerCase() === nikInput.value.trim().toLowerCase() && x.passwordHash === hashPassword(passwordInput.value));
-            if (!u) { err.textContent = 'Username atau password salah'; return }
+            const u = load().users.find(x => String(x.nik).toLowerCase() === nikInput.value.trim().toLowerCase() && x.passwordHash === hashPassword(passwordInput.value));
+            if (!u) { err.textContent = 'NIK atau password salah'; return }
 
             const roles = normalizeRoles(u);
             if (roleSelectionRequired(u)) {

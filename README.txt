@@ -8,7 +8,7 @@ Supervisor PPC 400001 / ppc123
 PIC Area IT 500001 / it123
 Data aplikasi disimpan melalui js/storage.js agar mudah diganti ke API.
 Autentikasi berada di js/auth.js; password demo disimpan sebagai SHA-256, sesi memakai sessionStorage, dan hak akses modul/data berada di js/permissions.js.
-Atur akun dengan username dan peran majemuk melalui halaman Manajemen User. Scope APAR diatur untuk Petugas SHE, scope Patrol menentukan area yang dapat diakses dan dipatroli oleh Supervisor, sedangkan scope PIC mengikuti penugasan area.
+Atur akun dengan NIK dan peran majemuk melalui halaman Manajemen User. Scope APAR diatur untuk Petugas SHE, scope Patrol menentukan area yang dapat diakses dan dipatroli oleh Supervisor, sedangkan scope PIC mengikuti penugasan area.
 Tab Area pada Manajemen User telah dihapus. Penugasan PIC diatur terpisah pada tab PIC Area di setiap modul; pilih grup area berdasarkan departemen untuk mengatur PIC per area.
 Form input Patrol 5R menggunakan kolom standar Departemen, Bagian, Tanggal, dan Tim yang wajib diisi. Tab Kolom Input sudah dihapus; tab Kelola Form tetap digunakan untuk mengatur pertanyaan penilaian. Nilai kolom tambahan dari riwayat lama tetap dipertahankan dan ditampilkan.
 Halaman Patrol 5R menyesuaikan header, navigasi, formulir, dan tabel untuk layar ponsel; navigasi dan tabel lebar dapat digeser secara horizontal.

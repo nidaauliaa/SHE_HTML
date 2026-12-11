@@ -2,6 +2,7 @@
 const TARGET = 3, RL = { RINGKAS: 'R1', RAPI: 'R2', RESIK: 'R3', RAWAT: 'R4', RAJIN: 'R5', K3: 'K3' };
 const MON = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'], MONS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sept', 'Okt', 'Nov', 'Des'];
 const dLong = d => { const [y, m, x] = d.split('-'); return `${x} ${MON[+m - 1]} ${y}` }, dShort = d => { const [y, m, x] = d.split('-'); return `${x} ${MONS[+m - 1]} ${y.slice(2)}` }, dSlash = d => d ? d.split('-').reverse().join('/') : '';
+const periodLabel = period => /^\d{4}-\d{2}$/.test(period) ? ML(period) : dShort(period);
 const SIGN0 = { n1: 'Aditya Saputra', j1: 'SPV SHE', n2: '...............', j2: 'SPV/ Leader Dept.' };
 const SHORT = { 'Bus': 'BUS', 'Minibus': 'MINIBUS', 'Bus & Box HD': 'BUS BOX HD', 'Production Component': 'COMPONENT', 'Office': 'OFFICE', 'Gudang': 'GUDANG' };
 const FIND_DEPT = { 'Bus': 'BUS', 'Minibus': 'MINI BUS', 'Bus & Box HD': 'BUS BOX HD', 'Production Component': 'COMPONENT', 'Office': 'OFFICE', 'Gudang': 'GUDANG' };
@@ -19,15 +20,23 @@ function guardReportExport() {
     alert('Akses ditolak');
     return false;
 }
-// ---------- data satu hari untuk satu departemen
+// ---------- data satu periode untuk satu departemen
 const datesFor = (p5, d) => [...new Set(p5.filter(x => AR(x.bag).d === d).map(x => x.date))].sort().reverse();
-function dayData(p5, date, dept) {
-    const L = p5.filter(x => x.date === date && AR(x.bag).d === dept);
+function periodData(p5, period, dept) {
+    const isMonth = /^\d{4}-\d{2}$/.test(period);
+    const L = p5.filter(x => (isMonth ? x.date.slice(0, 7) === period : x.date === period) && AR(x.bag).d === dept);
     const bags = getAreas().filter(a => a.d === dept && L.some(x => x.bag === a.id)).map(a => {
         const l = L.filter(x => x.bag === a.id);
         return { a, b: a.b, v: R5.map(r => rd2(mean(l.map(x => mean(x.sc[r] || [])).filter(q => q != null)))), tm: l.flatMap(x => x.tm) }
     });
-    return { date, dept, bags }
+    return { period, dept, bags }
+}
+function periodDepartments(p5, period, dept) {
+    const departments = dept === '__ALL__'
+        ? getDepts().filter(department => p5.some(record => AR(record.bag).d === department &&
+            (period.length === 7 ? record.date.slice(0, 7) === period : record.date === period)))
+        : [dept];
+    return departments.map(department => periodData(p5, period, department)).filter(data => data.bags.length);
 }
 // ---------- foto -> bytes + ukuran (JPEG/PNG langsung; format lain dirasterisasi via canvas)
 const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
@@ -40,13 +49,14 @@ async function photoInfo(uri) {
     return new Promise(res => { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = im.naturalWidth || 400; c.height = im.naturalHeight || 260; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height); res({ bytes: b64(c.toDataURL('image/png').split(',')[1]), ext: 'png', w: c.width, h: c.height }) }; im.onerror = () => res(null); im.src = uri })
 }
 // ================= EXCEL =================
-async function buildExcelDay(D, sg) {
-    const n = D.bags.length, cO = 3 + n, cA = 4 + n, cl = XL.col, dept = D.dept.toUpperCase(), SN = 'GRAFIK ALL AREA';
+async function buildExcelDay(D, sg, uniqueSummaryName = false) {
+    const n = D.bags.length, cO = 3 + n, cA = 4 + n, cl = XL.col, dept = D.dept.toUpperCase(),
+        SN = uniqueSummaryName ? `GRAFIK ${SHORT[D.dept] || dept}`.slice(0, 31) : 'GRAFIK ALL AREA';
     const T4 = { l: 'thin', r: 'thin', t: 'thin', b: 'thin' }, C = { h: 'center', v: 'center' }, H = { font: { sz: 14, b: 1 }, al: C, bd: T4 }, V = { font: { sz: 12 }, al: C, bd: T4, fmt: '0.00' };
     const g = XL.Sheet(SN, { zoom: 55, grid: false, fit: 'page' }); g.colW(0, 2.6).colW(1, 13.1).colW(2, 11.8); for (let i = 0; i < n; i++)g.colW(3 + i, 18); g.colW(cO, 13.2).colW(cA, 13.3).colW(cA + 1, 2);
     g.rowH(0, 8.15).rowH(1, 20.25).rowH(2, 24).rowH(3, 18.75); for (let r = 4; r <= 10; r++)g.rowH(r, 18);
     const ttl = { font: { sz: 16, b: 1 }, al: C }; g.set(1, 1, `HASIL SAFETY PATROL 5RK3 ${dept}`, ttl); for (let c = 2; c <= cA; c++)g.style(1, c, ttl); g.merge(1, 1, 1, cA);
-    g.set(2, cO, `Tanggal : ${dShort(D.date)}`, { font: { sz: 14, b: 1 }, al: C }); g.style(2, cA, { font: { sz: 14, b: 1 }, al: C }); g.merge(2, cO, 2, cA);
+    g.set(2, cO, `Periode : ${periodLabel(D.period)}`, { font: { sz: 14, b: 1 }, al: C }); g.style(2, cA, { font: { sz: 14, b: 1 }, al: C }); g.merge(2, cO, 2, cA);
     g.style(3, 1, H).set(3, 2, 'TARGET', H); D.bags.forEach((b, j) => g.set(3, 3 + j, b.b.toUpperCase(), H)); g.set(3, cO, 'AVERAGE', H).style(3, cA, H).merge(3, cO, 3, cA);
     const L0 = cl(3), L1 = cl(2 + n), all = rd2(mean(D.bags.flatMap(b => b.v.filter(z => z != null))));
     R5.forEach((r, i) => {
@@ -110,10 +120,13 @@ async function buildExcelDay(D, sg) {
     }
     return { sheets }
 }
-async function exportExcelDay(p5, date, dept, sg) {
+async function exportExcelDay(p5, period, dept, sg) {
     if (!guardReportExport()) return;
-    const D = dayData(p5, date, dept); if (!D.bags.length) return alert(`Tidak ada inspeksi ${dept} pada ${dLong(date)}.`);
-    XL.download(`HASIL TEMUAN ${dLong(date)} (${dept}).xlsx`, await buildExcelDay(D, sg))
+    const reports = periodDepartments(p5, period, dept);
+    if (!reports.length) return alert(`Tidak ada inspeksi ${dept === '__ALL__' ? 'untuk semua departemen' : dept} pada ${periodLabel(period)}.`);
+    const sheets = [];
+    for (const report of reports) sheets.push(...(await buildExcelDay(report, sg, dept === '__ALL__')).sheets);
+    XL.download(`HASIL TEMUAN ${periodLabel(period)} (${dept === '__ALL__' ? 'Semua Departemen' : dept}).xlsx`, { sheets })
 }
 // ================= PDF =================
 function svgChart(t1, t2, cats, vals, color, name) {
@@ -132,7 +145,7 @@ function svgChart(t1, t2, cats, vals, color, name) {
 }
 function pdfHtml(D, sg) {
     const n = D.bags.length, dept = D.dept.toUpperCase(), all = mean(D.bags.flatMap(b => b.v.filter(z => z != null)));
-    let h = `<div class="pr"><h1 class="c">HASIL SAFETY PATROL 5RK3 ${esc(dept)}</h1><div class="rt">Tanggal : ${dShort(D.date)}</div>
+    let h = `<div class="pr"><h1 class="c">HASIL SAFETY PATROL 5RK3 ${esc(dept)}</h1><div class="rt">Periode : ${periodLabel(D.period)}</div>
  <table class="gt"><tr><th></th><th>TARGET</th>${D.bags.map(b => `<th>${esc(b.b.toUpperCase())}</th>`).join('')}<th colspan="2">AVERAGE</th></tr>${R5.map((r, i) => `<tr><td class="l"><b>${r}</b></td><td>${TARGET}</td>${D.bags.map(b => `<td>${cm(b.v[i])}</td>`).join('')}${i === 0 ? `<td rowspan="6" class="ov">${cm(all)}</td>` : ''}<td>${cm(mean(D.bags.map(b => b.v[i]).filter(z => z != null)))}</td></tr>`).join('')}<tr><td colspan="2"><b>AVERAGE</b></td>${D.bags.map(b => `<td>${cm(mean(b.v.filter(z => z != null)))}</td>`).join('')}<td></td><td></td></tr></table>
  <div class="chs">${D.bags.map(b => svgChart('HASIL SAFETY PATROL 5RK3 ', `${b.b.toUpperCase()} ${dept}`, R5, b.v, bcx(b.b), b.b.toUpperCase())).join('')}</div>
  <div class="sig"><div><div>Dibuat oleh,</div><div class="sp"></div><div class="nm"><b><u>${esc(sg.n1)}</u></b></div><div>${esc(sg.j1)}</div></div><div><div>Menyetujui,</div><div class="sp"></div><div class="nm"><u>${esc(sg.n2)}</u></div><div>${esc(sg.j2)}</div></div></div></div>`;
@@ -143,9 +156,10 @@ function pdfHtml(D, sg) {
     }
     return h
 }
-function exportPdfDay(p5, date, dept, sg) {
+function exportPdfDay(p5, period, dept, sg) {
     if (!guardReportExport()) return;
-    const D = dayData(p5, date, dept); if (!D.bags.length) return alert(`Tidak ada inspeksi ${dept} pada ${dLong(date)}.`);
+    const reports = periodDepartments(p5, period, dept);
+    if (!reports.length) return alert(`Tidak ada inspeksi ${dept === '__ALL__' ? 'untuk semua departemen' : dept} pada ${periodLabel(period)}.`);
     if (!document.getElementById('prStyle2')) document.head.insertAdjacentHTML('beforeend', `<style id="prStyle2">#printArea{display:none}@page{size:A4 landscape;margin:7mm}@media print{body>*:not(#printArea){display:none!important}#printArea{display:block!important}#printArea *{-webkit-print-color-adjust:exact;print-color-adjust:exact}.pb{page-break-before:always}}
  .pr{font-family:"Times New Roman",serif;color:#000;font-size:11px}.pr h1{font-size:19px;margin:0 0 4px}.pr .c{text-align:center}.pr .rt{text-align:right;font-weight:700;font-size:13px;margin-bottom:4px}
  .pr table{border-collapse:collapse;width:100%}.pr .gt{margin-bottom:8px}.pr .gt th,.pr .gt td{border:1px solid #000;padding:2px 8px;text-align:center;font-size:12px}.pr .gt td.l{text-align:left}.pr .gt .ov{font-size:15px;font-weight:700}
@@ -153,7 +167,10 @@ function exportPdfDay(p5, date, dept, sg) {
  .pr .ft{table-layout:fixed}.pr .ft th,.pr .ft td{border:1px solid #000;padding:5px 6px;font-size:11px;vertical-align:middle;overflow-wrap:anywhere}.pr .ft .tt{font-size:20px;text-align:center;padding:10px;border-width:2px 2px 1px}.pr .ft th{text-align:center;font-size:11px}.pr .ft .g5{background:#0f0}
  .pr .ft .c{text-align:center;font-size:16px}.pr .ft .vt{writing-mode:vertical-rl;text-orientation:upright;text-align:center;font-size:15px;letter-spacing:1px;width:34px}.pr .ft .ph{text-align:center;padding:4px}.pr .ft .ph img{max-width:100%;max-height:230px;object-fit:contain}.pr .ft tr{break-inside:avoid}</style>`);
     let pa = document.getElementById('printArea'); if (!pa) { document.body.insertAdjacentHTML('beforeend', '<div id="printArea"></div>'); pa = document.getElementById('printArea') }
-    pa.innerHTML = pdfHtml(D, sg); document.title = `HASIL TEMUAN ${dLong(date)} (${dept})`; window.addEventListener('afterprint', () => { pa.innerHTML = '' }, { once: true }); setTimeout(() => window.print(), 250)
+    pa.innerHTML = reports.map(report => pdfHtml(report, sg)).join('');
+    document.title = `HASIL TEMUAN ${periodLabel(period)} (${dept === '__ALL__' ? 'Semua Departemen' : dept})`;
+    window.addEventListener('afterprint', () => { pa.innerHTML = '' }, { once: true });
+    setTimeout(() => window.print(), 250)
 }
 
 // ================= EKSPOR HASIL INSPEKSI (DASHBOARD) =================
@@ -368,25 +385,42 @@ let EXP = null;
 function openExport(kind, p5) {
     if (!guardReportExport()) return;
     let dg = document.getElementById('expDlg'); if (!dg) { document.body.insertAdjacentHTML('beforeend', '<dialog id="expDlg" style="width:min(520px,94vw)"></dialog>'); dg = document.getElementById('expDlg') }
-    const dep = getDepts().find(d => p5.some(x => AR(x.bag).d === d)) || getDepts()[0]; EXP = { kind, p5, dept: dep, date: datesFor(p5, dep)[0] || today() };
+    const dep = '__ALL__',
+        months = [...new Set(p5.map(x => x.date.slice(0, 7)))].sort().reverse();
+    EXP = { kind, p5, dept: dep, month: months[0] || today().slice(0, 7) };
     const sg = SHEStorage.getJSON('she_sign') || SIGN0;
-    dg.innerHTML = `<h3 style="margin:0 0 4px">${kind === 'excel' ? '⬇ Export Excel' : '🖨 Export PDF'} — Hasil Temuan</h3><p style="margin:0 0 6px;color:var(--mut);font-size:12.5px">Unduh satu <b>departemen</b> pada <b>satu tanggal</b> inspeksi. Semua bagian departemen akan masuk dalam satu file, ${kind === 'excel' ? 'masing-masing pada sheet tersendiri' : 'masing-masing pada halaman tersendiri'}.</p>
- <div class="grid g2" style="gap:10px"><div><label>Departemen</label><select id="exDept" onchange="expSet('dept',this.value)">${deptOpts(dep)}</select></div><div><label>Tanggal inspeksi</label><input type="date" id="exDate" value="${EXP.date}" onchange="expSet('date',this.value)"></div></div>
+    dg.innerHTML = `<h3 style="margin:0 0 4px">${kind === 'excel' ? '⬇ Export Excel' : '🖨 Export PDF'} — Hasil Temuan</h3><p style="margin:0 0 6px;color:var(--mut);font-size:12.5px">Unduh satu atau <b>semua departemen</b> pada <b>satu bulan</b> inspeksi. Semua bagian dan temuan pada pilihan tersebut akan masuk dalam satu file, ${kind === 'excel' ? 'masing-masing pada sheet tersendiri' : 'masing-masing pada halaman tersendiri'}.</p>
+ <div class="grid g2" style="gap:10px"><div><label>Departemen</label><select id="exDept" onchange="expSet('dept',this.value)"><option value="__ALL__" selected>Semua Departemen</option>${deptOpts('')}</select></div><div><label>Bulan inspeksi</label><select id="exMonth" onchange="expSet('month',this.value)">${months.length ? months.map(month => `<option value="${month}" ${month === EXP.month ? 'selected' : ''}>${ML(month)}</option>`).join('') : `<option value="${EXP.month}">${ML(EXP.month)}</option>`}</select></div></div>
  <div id="exInfo" style="margin:10px 0 0;font-size:12.5px"></div>
  <div class="grid g2" style="gap:10px"><div><label>Dibuat oleh (nama)</label><input id="exN1" value="${esc(sg.n1)}"></div><div><label>Jabatan</label><input id="exJ1" value="${esc(sg.j1)}"></div><div><label>Menyetujui (nama)</label><input id="exN2" value="${esc(sg.n2)}"></div><div><label>Jabatan</label><input id="exJ2" value="${esc(sg.j2)}"></div></div>
  <div style="margin-top:18px;display:flex;gap:8px;justify-content:flex-end"><button class="btn g" onclick="expDlg.close()">Batal</button><button class="btn" id="exGo" onclick="expGo()">Export ${kind === 'excel' ? 'Excel' : 'PDF'}</button></div>`;
     dg.showModal(); expInfo()
 }
-function expSet(k, v) { EXP[k] = v; if (k === 'dept') { EXP.date = datesFor(EXP.p5, v)[0] || EXP.date; document.getElementById('exDate').value = EXP.date } expInfo() }
+function expSet(k, v) {
+    EXP[k] = v;
+    if (k === 'dept') {
+        const months = [...new Set(EXP.p5.filter(x => v === '__ALL__' || AR(x.bag).d === v).map(x => x.date.slice(0, 7)))].sort().reverse();
+        EXP.month = months[0] || EXP.month;
+        document.getElementById('exMonth').innerHTML = months.length
+            ? months.map(month => `<option value="${month}" ${month === EXP.month ? 'selected' : ''}>${ML(month)}</option>`).join('')
+            : `<option value="${EXP.month}">${ML(EXP.month)}</option>`;
+    }
+    expInfo();
+}
 function expInfo() {
-    const D = dayData(EXP.p5, EXP.date, EXP.dept), ds = datesFor(EXP.p5, EXP.dept).slice(0, 6), tm = D.bags.reduce((a, b) => a + b.tm.length, 0);
-    document.getElementById('exInfo').innerHTML = (D.bags.length ? `<span style="color:#0c7a55">✔ ${D.bags.length} bagian diinspeksi (${D.bags.map(b => esc(b.b)).join(', ')}) · ${tm} temuan</span>` : `<span style="color:var(--bad)">⚠ Tidak ada inspeksi ${esc(EXP.dept)} pada tanggal ini.</span>`) + (ds.length ? `<div style="margin-top:6px;color:var(--mut)">Tanggal tersedia: ${ds.map(d => `<button class="btn g s" style="margin:2px" onclick="expSet('date','${d}');document.getElementById('exDate').value='${d}'">${dShort(d)}</button>`).join('')}</div>` : '<div style="margin-top:6px;color:var(--mut)">Belum ada data inspeksi untuk departemen ini.</div>')
+    const reports = periodDepartments(EXP.p5, EXP.month, EXP.dept),
+        bags = reports.flatMap(report => report.bags),
+        tm = bags.reduce((a, b) => a + b.tm.length, 0);
+    document.getElementById('exInfo').innerHTML = bags.length
+        ? `<span style="color:#0c7a55">✔ ${reports.length} departemen · ${bags.length} bagian diinspeksi (${bags.map(b => esc(b.b)).join(', ')}) · ${tm} temuan</span>`
+        : `<span style="color:var(--bad)">⚠ Tidak ada inspeksi ${EXP.dept === '__ALL__' ? 'untuk semua departemen' : esc(EXP.dept)} pada bulan ini.</span>`;
 }
 async function expGo() {
     if (!guardReportExport()) return;
     const sg = { n1: exN1.value, j1: exJ1.value, n2: exN2.value, j2: exJ2.value };
     try { SHEStorage.setJSON('she_sign', sg) } catch (e) { console.error('Tanda tangan laporan tidak tersimpan.', e); alert('Tanda tangan laporan tidak tersimpan. Proses export tetap dilanjutkan.') }
-    const D = dayData(EXP.p5, EXP.date, EXP.dept); if (!D.bags.length) return alert(`Tidak ada inspeksi ${EXP.dept} pada ${dLong(EXP.date)}.`);
+    const reports = periodDepartments(EXP.p5, EXP.month, EXP.dept);
+    if (!reports.length) return alert(`Tidak ada inspeksi ${EXP.dept === '__ALL__' ? 'untuk semua departemen' : EXP.dept} pada ${periodLabel(EXP.month)}.`);
     const b = document.getElementById('exGo'); b.disabled = true; b.textContent = 'Memproses…';
-    try { if (EXP.kind === 'excel') await exportExcelDay(EXP.p5, EXP.date, EXP.dept, sg); else exportPdfDay(EXP.p5, EXP.date, EXP.dept, sg); document.getElementById('expDlg').close() } catch (e) { console.error(e); alert('Gagal membuat file: ' + e.message) } finally { b.disabled = false; b.textContent = 'Export ' + (EXP.kind === 'excel' ? 'Excel' : 'PDF') }
+    try { if (EXP.kind === 'excel') await exportExcelDay(EXP.p5, EXP.month, EXP.dept, sg); else exportPdfDay(EXP.p5, EXP.month, EXP.dept, sg); document.getElementById('expDlg').close() } catch (e) { console.error(e); alert('Gagal membuat file: ' + e.message) } finally { b.disabled = false; b.textContent = 'Export ' + (EXP.kind === 'excel' ? 'Excel' : 'PDF') }
 }

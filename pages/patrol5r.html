@@ -470,7 +470,7 @@
             <option value="">Semua periode</option>
             ${months().map(m => `<option value="${m}" ${m === month ? 'selected' : ''}>${ML(m)}</option>`).join('')}
           </select>
-          ${canExportReports(me(), db) ? `<span style="margin-left:auto;display:flex;gap:8px"><button class="btn patrol-export-btn" onclick="openInspectionExport('excel',patrolRecords())" title="Unduh hasil inspeksi berdasarkan departemen atau semua departemen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v3h14v-3"/></svg>Hasil Excel</button><button class="btn patrol-export-btn" onclick="openInspectionExport('pdf',patrolRecords())" title="Unduh hasil inspeksi berdasarkan departemen atau semua departemen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v7H6zM18 12h.01"/></svg>Hasil PDF</button></span>` : ''}
+          ${canExportReports(me(), db) ? `<span style="margin-left:auto;display:flex;gap:8px"><button class="btn patrol-export-btn" onclick="openExport('excel',patrolRecords())" title="Unduh laporan hasil patroli dan temuan untuk satu departemen pada satu tanggal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v3h14v-3"/></svg>Excel</button><button class="btn patrol-export-btn" onclick="openExport('pdf',patrolRecords())" title="Unduh laporan hasil patroli dan temuan untuk satu departemen pada satu tanggal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v7H6zM18 12h.01"/></svg>PDF</button></span>` : ''}
         </div>
         
         <div class="grid g5" style="margin-bottom:14px">
@@ -877,7 +877,7 @@
 
     // ---------- temuan
     function find() {
-      temuanTab({ moduleId: 'patrol5r', el: v, get: () => patrolRecords().flatMap(x => x.tm.map(t => ({ x, t }))), grp: '5R', results: x => R5.map(r => ({ label: r, value: f1(rAvg(x, r)) })), data: db, areas: patrolAreas(), save: () => save(db), redo: find, exportFindings: canExportReports(me(), db) ? () => openExport('excel', patrolRecords()) : null, exportFindingsPdf: canExportReports(me(), db) ? () => openExport('pdf', patrolRecords()) : null });
+      temuanTab({ moduleId: 'patrol5r', el: v, get: () => patrolRecords().flatMap(x => x.tm.map(t => ({ x, t }))), grp: '5R', results: x => R5.map(r => ({ label: r, value: f1(rAvg(x, r)) })), data: db, areas: patrolAreas(), save: () => save(db), redo: find });
     }
 
     // ---------- jadwal patroli tahunan (admin dapat mengubah tahun & personil)

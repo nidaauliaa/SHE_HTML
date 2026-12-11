@@ -887,7 +887,7 @@
         document.addEventListener('keydown', e => { if (e.key === 'Escape') closeM(); });
         const mHead = (t, sub) => `<div class="apar-modal-head bg-[#1e273e] text-white px-5 py-3.5 flex items-center justify-between flex-shrink-0"><div><h3 class="font-bold text-sm tracking-wide">${t}</h3>${sub ? `<p class="text-[11px] text-slate-400 mt-0.5">${sub}</p>` : ''}</div><button onclick="APR.close()" class="text-slate-400 hover:text-white text-base"><i class="fa-solid fa-xmark"></i></button></div>`;
 
-        // form generik: fields = [{k,l,t:'text|number|date|select|textarea|check',o:[[v,l]],req,ph,full}]
+        // form generik: fields = [{k,l,t:'text|number|date|select|textarea|check|button|hidden',o:[[v,l]],req,ph,full}]
         let FORM = null;
         function formM(title, fields, vals, onSave) {
           FORM = { fields, onSave };
@@ -896,10 +896,12 @@
             if (f.t === 'select') return `<select id="${id}" class="inp">${opts(f.o, v, f.ph)}</select>`;
             if (f.t === 'textarea') return `<textarea id="${id}" rows="3" class="inp" placeholder="${esc(f.ph || '')}">${esc(v)}</textarea>`;
             if (f.t === 'check') return `<label class="flex items-center gap-2 text-xs text-slate-600 pt-2"><input type="checkbox" id="${id}" ${v ? 'checked' : ''} class="w-4 h-4"> ${esc(f.ph || 'Aktif')}</label>`;
+            if (f.t === 'button') return `<button type="button" id="${id}" class="${f.cls || 'btn btn-g'}" onclick="${f.onClick}"><i class="${esc(f.icon || 'fa-solid fa-location-crosshairs')}"></i> ${esc(f.label || '')}</button>${f.help ? `<p class="mt-2 text-xs text-slate-500">${esc(f.help)}</p>` : ''}${f.statusId ? `<p id="${esc(f.statusId)}" class="mt-2 text-xs text-slate-600" role="status"></p>` : ''}`;
+            if (f.t === 'hidden') return `<input id="${id}" type="hidden" value="${esc(v)}">`;
             const numberAttrs = f.t === 'number' ? `step="${esc(f.step || 'any')}" ${f.min == null ? 'min="0"' : `min="${esc(f.min)}"`} ${f.max == null ? '' : `max="${esc(f.max)}"`}` : '';
             return `<input id="${id}" type="${f.t || 'text'}" ${numberAttrs} value="${esc(v)}" placeholder="${esc(f.ph || '')}" class="inp">`;
           };
-          openM(mHead(title) + `<div class="p-5 overflow-y-auto"><div class="grid grid-cols-1 sm:grid-cols-2 gap-3">${fields.map(f => `<div class="${f.full ? 'sm:col-span-2' : ''}"><label class="lbl">${f.l}${f.req ? ' <span class="text-rose-500">*</span>' : ''}</label>${inp(f)}</div>`).join('')}</div>
+          openM(mHead(title) + `<div class="p-5 overflow-y-auto"><div class="grid grid-cols-1 sm:grid-cols-2 gap-3">${fields.filter(f => f.t !== 'hidden').map(f => `<div class="${f.full ? 'sm:col-span-2' : ''}"><label class="lbl">${f.l}${f.req ? ' <span class="text-rose-500">*</span>' : ''}</label>${inp(f)}</div>`).join('')}${fields.filter(f => f.t === 'hidden').map(inp).join('')}</div>
     <p id="ffErr" class="text-xs text-rose-600 mt-3 hidden"></p>
     <div class="flex justify-end gap-2 mt-5"><button class="btn btn-g" onclick="APR.close()">Batal</button><button class="btn btn-p" onclick="APR.submit()"><i class="fa-solid fa-floppy-disk"></i> Simpan</button></div></div>`);
           const first = $('#modal input,#modal select'); if (first) first.focus();
@@ -1109,14 +1111,14 @@
         };
         const APAR_IMPORT_FIELDS = [
           { key: 'kode', label: 'Kode APAR *', aliases: ['kodeapar', 'nomorapar', 'noapar', 'kode', 'nomor'] },
-          { key: 'area', label: 'Area *', aliases: ['area', 'namaarea', 'areaapar', 'bagian'] },
+          { key: 'area', label: 'Area *', aliases: ['departemen', 'area', 'namaarea', 'areaapar', 'bagian'] },
           { key: 'lokasi', label: 'Lokasi', aliases: ['lokasi', 'titiklokasi', 'detailarea'] },
           { key: 'isi', label: 'Jenis isi', aliases: ['jenisisi', 'isi', 'media', 'agent', 'is APAR'] },
           { key: 'ukuran', label: 'Ukuran', aliases: ['ukuran', 'kapasitas', 'berat', 'size'] },
           { key: 'satuan', label: 'Satuan', aliases: ['satuan', 'unit'] },
           { key: 'exp', label: 'Tanggal expired', aliases: ['tanggalexpired', 'expired', 'kadaluarsa', 'kedaluwarsa', 'tglkadaluarsa', 'tglexpire', 'tglexpiret'] },
           { key: 'jenis', label: 'Jenis pemadam', aliases: ['jenispemadam', 'jenisaparab', 'tipeaparab'] },
-          { key: 'bagianPemilik', label: 'Bagian pemilik', aliases: ['bagianpemilik', 'bagianpemilikapar', 'departemen', 'bagian'] },
+          { key: 'bagianPemilik', label: 'Bagian pemilik', aliases: ['bagianpemilik', 'bagianpemilikapar', 'bagian'] },
           // REVISI: gunakan nomor urut jika kolom KODE kosong, sesuai struktur workbook.
           { key: 'fallbackCode', label: 'KODE cadangan (NO)', aliases: ['no', 'nourut', 'nomorurut'] },
           // REVISI: status dari Excel menentukan alat aktif/nonaktif, bukan status inspeksi bulan ini.
@@ -1147,7 +1149,87 @@
           if (typeof XLSX === 'undefined') return toast('Pembaca Excel belum tersedia. Muat ulang halaman atau periksa koneksi internet.', 'err');
           aparImportState = null;
           openM(mHead('Impor Data APAR', 'File diproses di browser; data tidak dikirim ke server.')
-            + `<div class="p-5 overflow-y-auto"><label class="lbl" for="aparImportFile">Pilih file Excel atau CSV</label><input id="aparImportFile" type="file" accept=".xlsx,.xls,.csv" class="inp" onchange="APR.loadAparExcel(this)"><p class="mt-2 text-xs text-slate-500">Baris header akan dicari otomatis. Untuk file dengan beberapa sheet, pilih sheet yang ingin diimpor.</p><div id="aparImportPreview" class="mt-4"></div></div>`, 'max-w-4xl');
+            + `<div class="p-5 overflow-y-auto space-y-5">
+              <section>
+                <h4 class="text-sm font-bold text-slate-800">1. Unduh template</h4>
+                <p class="mt-1 text-xs text-slate-500">Gunakan template agar nama kolom dan format data sesuai dengan proses impor.</p>
+                <button type="button" class="btn btn-g mt-3" onclick="APR.downloadAparTemplate()"><i class="fa-solid fa-download"></i> Unduh template Excel (.xlsx)</button>
+              </section>
+              <section>
+                <h4 class="text-sm font-bold text-slate-800">2. Isi data APAR</h4>
+                <p class="mt-1 text-xs text-slate-500">Isi mulai dari baris 4, satu APAR per baris. DEPARTEMEN (Area), KODE, JENIS ISI, dan UKURAN harus tersedia sebagai header. Kode yang sudah terdaftar akan memperbarui data master.</p>
+              </section>
+              <section>
+                <h4 class="text-sm font-bold text-slate-800 mb-2">3. Unggah file</h4>
+                <input id="aparImportFile" type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="APR.loadAparExcel(this)">
+                <label for="aparImportFile" ondragover="event.preventDefault();this.classList.add('border-blue-400','bg-blue-50')" ondragleave="this.classList.remove('border-blue-400','bg-blue-50')" ondrop="APR.dropAparImport(event)" class="flex min-h-32 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 p-5 text-center transition hover:border-blue-400 hover:bg-blue-50">
+                  <i class="fa-solid fa-file-excel text-2xl text-sky-700"></i>
+                  <span class="mt-2 text-sm font-semibold text-slate-700">Klik untuk memilih file atau tarik ke sini</span>
+                  <span class="mt-1 text-xs text-slate-500">Format .xlsx, .xls, atau .csv</span>
+                </label>
+                <p id="aparImportFileName" class="mt-2 hidden text-xs text-slate-600"></p>
+                <p class="mt-2 text-xs text-slate-500">Baris header dicari otomatis. Jika file memiliki beberapa sheet, pilih sheet yang ingin diimpor.</p>
+              </section>
+              <div id="aparImportPreview"></div>
+            </div>`, 'max-w-4xl');
+        }
+        function downloadAparTemplate() {
+          if (!canManageApar()) return toast('Akses ditolak', 'err');
+          if (typeof XL === 'undefined') return toast('Pembuat template Excel belum dimuat. Muat ulang halaman lalu coba lagi.', 'err');
+          const headers = ['NO', 'BAGIAN', 'DEPARTEMEN', 'KODE', 'LOKASI', 'JENIS ISI', 'UKURAN', 'TGL EXPIRED', 'STATUS'];
+          const border = { l: 'thin', r: 'thin', t: 'thin', b: 'thin' };
+          const headerStyle = { font: { b: 1, color: 'FFFFFF' }, fill: '315B9D', al: { h: 'center', v: 'center', wrap: 1 }, bd: border };
+          const dataSheet = XL.Sheet('Data APAR', { fit: 'width' });
+          const titleStyle = { font: { sz: 16, b: 1, color: 'FFFFFF' }, fill: '315B9D', al: { h: 'center', v: 'center' } };
+          headers.forEach((_, column) => {
+            dataSheet.set(0, column, column === 0 ? 'Data APAR' : '', {
+              ...titleStyle,
+              bd: { l: column === 0 ? 'medium' : undefined, r: column === headers.length - 1 ? 'medium' : undefined, t: 'medium', b: 'medium' }
+            });
+          });
+          dataSheet.merge(0, 0, 0, headers.length - 1);
+          dataSheet.rowH(0, 34);
+          dataSheet.rowH(1, 12);
+          const headerRow = 2;
+          headers.forEach((header, column) => {
+            dataSheet.set(headerRow, column, header, headerStyle);
+            dataSheet.colW(column, column < 2 ? 22 : 18);
+          });
+          dataSheet.rowH(headerRow, 26);
+          const dataCellStyle = { bd: border, al: { v: 'center' } };
+          for (let row = headerRow + 1; row <= headerRow + 20; row++) {
+            headers.forEach((_, column) => dataSheet.set(row, column, '', dataCellStyle));
+            dataSheet.rowH(row, 22);
+          }
+          const guideSheet = XL.Sheet('Petunjuk', { fit: 'width' });
+          const guide = [
+            ['Kolom', 'Panduan pengisian'],
+            ['NO', 'Nomor urut opsional; digunakan sebagai KODE cadangan jika kolom KODE kosong.'],
+            ['BAGIAN', 'Opsional, isi nama bagian pemilik APAR.'],
+            ['DEPARTEMEN', 'Wajib diisi sebagai Area APAR. Area yang belum ada akan dibuat otomatis.'],
+            ['KODE', 'Wajib diisi dan harus unik. Format teks disarankan agar angka nol di depan tetap tersimpan.'],
+            ['LOKASI', 'Opsional, isi detail lokasi APAR di dalam area.'],
+            ['JENIS ISI', 'Wajib diisi. Contoh: Powder, CO2, Foam, atau Halotron.'],
+            ['UKURAN', 'Isi angka kapasitas dan satuan, misalnya 5KG atau 6 LTR.'],
+            ['TGL EXPIRET', 'Opsional. Format tanggal yang disarankan: YYYY-MM-DD.'],
+            ['STATUS', 'Opsional. Isi Aktif/OK atau Nonaktif/Rusak; jika kosong akan dianggap aktif.'],
+            ['Catatan', 'Isi data pada sheet Data APAR mulai baris 4. Jangan mengubah nama header.']
+          ];
+          guide.forEach((row, rowIndex) => row.forEach((value, column) => {
+            guideSheet.set(rowIndex, column, value, rowIndex === 0 ? headerStyle : { bd: border, al: { v: 'center', wrap: 1 } });
+          }));
+          guideSheet.colW(0, 24);
+          guideSheet.colW(1, 84);
+          guide.forEach((_, rowIndex) => { if (rowIndex > 0) guideSheet.rowH(rowIndex, 32); });
+          XL.download('Template Import Data APAR.xlsx', { sheets: [dataSheet, guideSheet] });
+        }
+        function dropAparImport(event) {
+          event.preventDefault();
+          event.currentTarget.classList.remove('border-blue-400', 'bg-blue-50');
+          const input = $('#aparImportFile'), files = event.dataTransfer && event.dataTransfer.files;
+          if (!input || !files || !files.length) return;
+          input.files = files;
+          readAparImportFile(input);
         }
         function parseAparImportDate(value) {
           if (value == null || value === '') return '';
@@ -1208,6 +1290,11 @@
           if (!canManageApar()) return toast('Akses ditolak', 'err');
           const file = input.files && input.files[0];
           if (!file) return;
+          const fileName = $('#aparImportFileName');
+          if (fileName) {
+            fileName.textContent = `File dipilih: ${file.name}`;
+            fileName.classList.remove('hidden');
+          }
           if (!/\.(xlsx|xls|csv)$/i.test(file.name)) return toast('Pilih file .xlsx, .xls, atau .csv.', 'err');
           if (typeof XLSX === 'undefined') return toast('Pembaca Excel belum tersedia. Muat ulang halaman atau periksa koneksi internet.', 'err');
           const reader = new FileReader();
@@ -1220,7 +1307,7 @@
                 const rows = XLSX.utils.sheet_to_json(workbook.Sheets[name], { header: 1, defval: '', raw: false });
                 return findAparImportHeaderRow(rows) >= 0;
               });
-              if (firstAparSheet < 0) return toast('Tidak ditemukan sheet dengan header APAR (KODE, BAGIAN, JENIS ISI, dan UKURAN).', 'err');
+              if (firstAparSheet < 0) return toast('Tidak ditemukan sheet dengan header APAR (KODE, DEPARTEMEN, JENIS ISI, dan UKURAN).', 'err');
               aparImportState = { fileName: file.name, workbook };
               selectAparImportSheet(firstAparSheet);
             } catch (error) {
@@ -1346,7 +1433,7 @@
           target.innerHTML = `<p class="text-sm font-semibold text-slate-700 mb-3">File: ${esc(aparImportState.fileName)} · Sheet: ${esc(aparImportState.sheetName)} · Header baris ${aparImportState.headerRowIndex + 1}</p>${sheetSelector}${mapping}
             <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 mt-4 text-xs"><div class="rounded-lg bg-slate-100 p-3"><b>${rows.length}</b><br>Baris data</div><div class="rounded-lg bg-emerald-50 p-3"><b>${valid.length}</b><br>Siap diproses</div><div class="rounded-lg bg-blue-50 p-3"><b>${inserts.length}</b><br>APAR baru</div><div class="rounded-lg bg-amber-50 p-3"><b>${updates.length}</b><br>Akan diperbarui</div><div class="rounded-lg bg-rose-50 p-3"><b>${invalid.length}</b><br>Dilewati / perlu diperbaiki</div><div class="rounded-lg bg-indigo-50 p-3"><b>${newAreas}</b><br>Area baru</div></div>
             <div class="overflow-x-auto mt-4"><table class="tb"><thead><tr><th>Baris</th><th>Kode APAR</th><th>Area</th><th>Status APAR</th><th>Hasil impor</th></tr></thead><tbody>${sample}</tbody></table></div>
-            <p class="text-xs text-slate-500 mt-3">KODE yang sudah terdaftar akan memperbarui data master dan mempertahankan riwayat inspeksi; KODE duplikat di dalam file tetap dilewati. Jika KODE kosong, NO digunakan sebagai KODE cadangan. BAGIAN dipetakan ke Area; DEPARTEMEN ke Bagian Pemilik. Status OK/Aktif atau EXP tetap aktif; Nonaktif/Rusak menjadi nonaktif. Status expired dihitung dari tanggal expired. Baris tanpa KODE dan NO tetap dilewati. Kolom lain seperti TANDA/REFILL tidak disimpan di master APAR.</p>
+            <p class="text-xs text-slate-500 mt-3">KODE yang sudah terdaftar akan memperbarui data master dan mempertahankan riwayat inspeksi; KODE duplikat di dalam file tetap dilewati. Jika KODE kosong, NO digunakan sebagai KODE cadangan. DEPARTEMEN dipetakan ke Area dan BAGIAN ke Bagian Pemilik. Jika file lama hanya memiliki kolom BAGIAN, kolom tersebut tetap digunakan sebagai Area. Status OK/Aktif atau EXP tetap aktif; Nonaktif/Rusak menjadi nonaktif. Status expired dihitung dari tanggal expired. Baris tanpa KODE dan NO tetap dilewati. Kolom lain seperti TANDA/REFILL tidak disimpan di master APAR.</p>
             <div class="flex justify-end gap-2 mt-4"><button class="btn btn-g" onclick="APR.close()">Batal</button><button class="btn btn-p" onclick="APR.commitAparImport()" ${valid.length ? '' : 'disabled'}><i class="fa-solid fa-file-import"></i> Impor ${valid.length} APAR</button></div>`;
           const sheetSelect = $('#aparImportSheet');
           if (sheetSelect) sheetSelect.value = String(aparImportState.sheetIndex);
@@ -1403,11 +1490,25 @@
             return;
           }
           render();
-          renderAparImportPreview();
+          const preview = $('#aparImportPreview');
+          if (preview) {
+            preview.innerHTML = `<div class="rounded-xl border border-emerald-200 bg-emerald-50 p-5">
+              <div class="flex items-start gap-3">
+                <i class="fa-solid fa-circle-check mt-0.5 text-xl text-emerald-600"></i>
+                <div>
+                  <h4 class="font-bold text-emerald-900">Impor berhasil</h4>
+                  <p class="mt-1 text-sm text-emerald-800">${insertedCount} APAR baru ditambahkan, ${updatedCount} APAR diperbarui, dan ${rows.length - accepted.length} baris dilewati.</p>
+                </div>
+              </div>
+              <div class="mt-4 flex justify-end">
+                <button type="button" class="btn btn-p" onclick="APR.close()">Selesai</button>
+              </div>
+            </div>`;
+          }
           toast(`${insertedCount} APAR baru ditambahkan, ${updatedCount} APAR diperbarui; ${rows.length - accepted.length} baris dilewati.`);
         }
         function pApar() {
-          view.innerHTML = head('Asset APAR', 'Kelola aset APAR beserta harga Refill, Beli Baru, dan sparepart', canManageApar() ? `<button class="btn btn-g" onclick="APR.openAparImport()"><i class="fa-solid fa-file-import"></i> Impor Excel</button><button class="btn btn-p" onclick="APR.aparForm()"><i class="fa-solid fa-plus"></i> Add APAR</button>` : '')
+          view.innerHTML = head('Asset APAR', 'Kelola aset APAR beserta harga Refill, Beli Baru, dan sparepart', canManageApar() ? `<button class="btn btn-g" onclick="APR.openAparImport()"><i class="fa-solid fa-file-import"></i> Impor Excel</button><button class="btn btn-g" onclick="APR.exportAllQrPdf()"><i class="fa-solid fa-qrcode"></i> Ekspor Semua QR (PDF)</button><button class="btn btn-p" onclick="APR.aparForm()"><i class="fa-solid fa-plus"></i> Add APAR</button>` : '')
             + card(tbl('apar', [
               { h: 'Kode APAR', c: a => `<b class="text-slate-700">${esc(a.kode)}</b>` },
               { h: 'Area / Lokasi', c: a => `${esc(areaNm(a.areaId))}${a.lokasi ? `<br><span class="text-xs text-slate-500">${esc(a.lokasi)}</span>` : ''}` },
@@ -1424,17 +1525,22 @@
           if (!canManageApar()) return toast('Akses ditolak', 'err');
           const areaId = db.areas.some(area => area.id === preselectedAreaId) ? preselectedAreaId : '';
           const a = id ? apar(id) : { kode: nextAparCode(), areaId, satuan: 'KG', jenis: 'APAR', isi: 'Powder', active: true, bagianPemilik: '' };
-          // REVISI: koordinat master hanya diperbarui dari geolokasi saat inspeksi.
           formM(id ? 'Edit APAR' : 'Add APAR', [
             { k: 'kode', l: 'Nomor APAR', req: 1, ph: 'mis. 001' }, { k: 'areaId', l: 'Area', t: 'select', o: db.areas.map(x => [x.id, x.nama]), ph: '— pilih area —', req: 1 },
             { k: 'bagianPemilik', l: 'Bagian Pemilik', req: 1, ph: 'mis. IT atau PPC' },
             { k: 'lokasi', l: 'Lokasi', ph: 'mis. Dekat pintu masuk' }, { k: 'isi', l: 'Jenis Isi', t: 'select', o: [...new Set(['Powder', 'CO2', 'Foam', 'Halotron', a.isi].filter(Boolean))].map(x => [x, x]) },
             { k: 'ukuran', l: 'Ukuran', t: 'number' }, { k: 'satuan', l: 'Satuan', t: 'select', o: [['KG', 'KG'], ['LTR', 'LTR']] },
             { k: 'exp', l: 'Tanggal Kadaluarsa', t: 'date' }, { k: 'jenis', l: 'Jenis Pemadam', t: 'select', o: [['APAR', 'APAR'], ['APAB', 'APAB']] },
+            { k: 'locationAction', l: 'Koordinat Otomatis', t: 'button', full: 1, label: 'Gunakan lokasi saat ini', icon: 'fa-solid fa-location-crosshairs', onClick: 'APR.useAparLocation()', help: 'Koordinat perangkat akan mengisi Latitude dan Longitude otomatis.', statusId: 'ff_locationStatus' },
+            { k: 'lat', t: 'hidden' }, { k: 'lng', t: 'hidden' },
             { k: 'catatan', l: 'Catatan', t: 'textarea', full: 1 }, { k: 'active', l: 'Status', t: 'check', ph: 'Aktif', full: 1 }], a, v => {
               if (db.apars.some(x => x.id !== id && x.kode.toLowerCase() === v.kode.toLowerCase())) return 'Kode APAR sudah dipakai.';
               if (v.exp && !validDate(v.exp)) return 'Tanggal kadaluarsa tidak valid.';
+              const invalidCoordinates = coordError(v.lat, v.lng);
+              if (invalidCoordinates) return invalidCoordinates;
               v.ukuran = v.ukuran === '' ? 0 : +v.ukuran;
+              v.lat = v.lat === '' ? '' : Number(v.lat);
+              v.lng = v.lng === '' ? '' : Number(v.lng);
               const existing = id ? apar(id) : null, previous = existing ? { ...existing } : null;
               if (existing) Object.assign(existing, v); else db.apars.push({ id: uid(), ...v });
               if (!dbSave()) {
@@ -1444,6 +1550,25 @@
               render();
               toast('APAR disimpan');
             });
+        }
+        function useAparLocation() {
+          const status = $('#ff_locationStatus');
+          if (status) status.textContent = 'Meminta izin lokasi perangkat...';
+          if (!navigator.geolocation) {
+            if (status) status.textContent = 'Browser tidak mendukung geolokasi. Isi koordinat secara manual.';
+            return;
+          }
+          navigator.geolocation.getCurrentPosition(position => {
+            const lat = $('#ff_lat'), lng = $('#ff_lng');
+            if (!lat || !lng) return;
+            lat.value = position.coords.latitude.toFixed(6);
+            lng.value = position.coords.longitude.toFixed(6);
+            if (status) status.textContent = 'Lokasi saat ini berhasil diambil dan otomatis mengisi koordinat.';
+          }, error => {
+            if (!status) return;
+            const message = error.code === 1 ? 'Izin lokasi ditolak.' : error.code === 2 ? 'Lokasi perangkat tidak tersedia.' : 'Pengambilan lokasi melewati batas waktu.';
+            status.textContent = `${message} Isi koordinat secara manual jika diperlukan.`;
+          }, { enableHighAccuracy: true, timeout: 12000 });
         }
 
         /* ---- INSPEKSI BARU ---- */
@@ -1836,6 +1961,68 @@
           const a = apar(id), c = qrCanvas(a); if (!c) return toast('QR belum siap', 'err'); const w = window.open('', '_blank'); if (!w) return toast('Popup diblokir browser', 'err');
           w.document.write(`<title>QR APAR ${esc(a.kode)}</title><body style="margin:0;text-align:center"><img src="${c.toDataURL()}" style="width:8cm" onload="print()">`); w.document.close();
         }
+        function exportAllQrPdf() {
+          if (!canManageApar()) return toast('Akses ditolak', 'err');
+          if (!window.QRCode) return toast('Library QR belum termuat. Periksa koneksi internet.', 'err');
+          const records = visibleApars().slice().sort((left, right) =>
+            String(left.kode || '').localeCompare(String(right.kode || ''), undefined, { numeric: true })
+          );
+          if (!records.length) return toast('Tidak ada APAR yang dapat diekspor.', 'err');
+          const printWindow = window.open('', '_blank');
+          if (!printWindow) return toast('Popup diblokir browser. Izinkan pop-up untuk mengekspor PDF.', 'err');
+          const qrHost = document.createElement('div');
+          qrHost.style.cssText = 'position:fixed;left:-10000px;top:0;visibility:hidden';
+          document.body.appendChild(qrHost);
+          let labels;
+          try {
+            labels = records.map(item => {
+              const qrElement = document.createElement('div');
+              qrHost.appendChild(qrElement);
+              new QRCode(qrElement, {
+                text: 'APAR:' + item.kode,
+                width: 240,
+                height: 240,
+                correctLevel: QRCode.CorrectLevel.M
+              });
+              const canvas = qrElement.querySelector('canvas');
+              if (!canvas) throw new Error(`QR APAR ${item.kode} gagal dibuat.`);
+              const image = canvas.toDataURL('image/png');
+              qrElement.remove();
+              return `<article class="label">
+                <img src="${image}" alt="QR APAR ${esc(item.kode)}">
+                <h2>APAR ${esc(item.kode)}</h2>
+                <p>${esc(lokasi(item))}</p>
+                <p>${esc(`${item.isi || '-'} ${item.ukuran || ''} ${item.satuan || ''} · ${item.jenis || '-'}`)}</p>
+                <span class="status ${item.active ? 'active' : ''}">${item.active ? 'Aktif' : 'Nonaktif'}</span>
+              </article>`;
+            }).join('');
+          } catch (error) {
+            console.error('Gagal membuat QR APAR untuk PDF.', error);
+            printWindow.close();
+            toast(error.message || 'QR APAR gagal dibuat.', 'err');
+            return;
+          } finally {
+            qrHost.remove();
+          }
+          printWindow.document.open();
+          printWindow.document.write(`<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>QR APAR</title>
+            <style>
+              *{box-sizing:border-box}body{margin:0;padding:8mm;color:#111827;font:10px Arial,sans-serif}
+              header{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:5mm}
+              h1{margin:0;font-size:18px}header p{margin:5px 0;color:#64748b}
+              .print{border:0;border-radius:6px;padding:9px 14px;background:#2563eb;color:#fff;font-weight:700;cursor:pointer}
+              .grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3mm}
+              .label{min-width:0;break-inside:avoid;page-break-inside:avoid;text-align:center;border:1px solid #cbd5e1;border-radius:4px;padding:2mm 1mm}
+              .label img{display:block;width:26mm;height:26mm;margin:0 auto 1mm;image-rendering:pixelated}
+              .label h2{margin:0 0 1mm;font-size:10px}.label p{margin:.7mm 0;font-size:8px;line-height:1.2;overflow-wrap:anywhere}
+              .status{display:inline-block;margin-top:.7mm;padding:1px 5px;border-radius:9px;background:#e2e8f0;color:#475569;font-size:8px;font-weight:700}
+              .status.active{background:#dcfce7;color:#166534}
+              @page{size:A4 portrait;margin:10mm}
+              @media print{body{padding:0}.print{display:none}.label{border-color:#94a3b8}}
+              @media screen{body{max-width:900px;margin:0 auto}.label{min-height:40mm}}
+            </style></head><body><header><div><h1>QR APAR</h1><p>${records.length} unit · Diekspor ${new Date().toLocaleDateString('id-ID')}</p></div><button class="print" onclick="window.print()">Cetak / Simpan PDF</button></header><main class="grid">${labels}</main></body></html>`);
+          printWindow.document.close();
+        }
 
         /* ---- MASTER: ITEM CHECK ---- */
         function pItem() {
@@ -1874,8 +2061,7 @@
           if (!isAdmin()) return toast('Akses ditolak', 'err');
           view.innerHTML = head('Master Area', 'Area / pos penempatan APAR', `<button class="btn btn-p" onclick="APR.areaForm()"><i class="fa-solid fa-plus"></i> Add Area</button>`)
             + card(`<div class="mb-4 max-w-sm">${fsearch('area', 'Filter & Search', 'Cari nama area…')}</div>` + tbl('area', [ncol, { h: 'Nama', c: a => `<b class="text-slate-700">${esc(a.nama)}</b> <span class="text-slate-400 text-[11px]">(${db.apars.filter(x => x.areaId === a.id).length} APAR)</span>` },
-              // REVISI: tambah APAR langsung pada area yang dipilih, satu unit per form.
-              { h: 'Action', c: a => acts(`<button class="btn btn-p btn-s" onclick="APR.aparForm('', '${a.id}')"><i class="fa-solid fa-plus"></i> Tambah APAR</button>`, ab('e', 'fa-pen', `APR.areaForm('${a.id}')`, 'Edit'), ab('d', 'fa-trash', `APR.areaDel('${a.id}')`, 'Hapus')) }], getArea));
+              { h: 'Action', c: a => acts(ab('e', 'fa-pen', `APR.areaForm('${a.id}')`, 'Edit'), ab('d', 'fa-trash', `APR.areaDel('${a.id}')`, 'Hapus')) }], getArea));
         }
 
         /* ---- PIC AREA APAR ---- */
@@ -2702,16 +2888,21 @@
           fs: (id, v) => { clearTimeout(deb); deb = setTimeout(() => { fl(id).q = v; PG[id].p = 1; tbDraw(id); }, 150); },
           submit: () => {                                          // simpan form generik
             const v = {}; let bad = '';
-            FORM.fields.forEach(f => { const e = $('#ff_' + f.k); v[f.k] = f.t === 'check' ? e.checked : (e.value || '').trim(); if (f.req && !v[f.k] && !bad) bad = `${f.l} wajib diisi.`; });
+            FORM.fields.forEach(f => {
+              if (f.t === 'button') return;
+              const e = $('#ff_' + f.k);
+              v[f.k] = f.t === 'check' ? e.checked : (e.value || '').trim();
+              if (f.req && !v[f.k] && !bad) bad = `${f.l} wajib diisi.`;
+            });
             if (!bad) bad = FORM.onSave(v);
             if (bad) { const e = $('#ffErr'); e.textContent = bad; e.classList.remove('hidden'); return; }
             closeM();
           },
           ok: () => FORM.onOk(),
-          aparForm, aparDel, qr, qrDl, qrPrint, itemForm, itemDel, areaForm, areaDel, basePriceForm, basePriceDel, assetSparepartForm, assetSparepartDel, scanApar, resolveScanCode, finForm, finExportForm, finExport, finAddRow, finRemoveRow, finRowActivity, finRowType, finRowSize, finRowSparepart, finRowQuantity, finSave, finDel,
-          openAparImport, loadAparExcel: readAparImportFile, selectAparImportSheet, importAparColumn: importAparColumn, commitAparImport,
+          aparForm, aparDel, qr, qrDl, qrPrint, exportAllQrPdf, itemForm, itemDel, areaForm, areaDel, basePriceForm, basePriceDel, assetSparepartForm, assetSparepartDel, scanApar, resolveScanCode, finForm, finExportForm, finExport, finAddRow, finRemoveRow, finRowActivity, finRowType, finRowSize, finRowSparepart, finRowQuantity, finSave, finDel,
+          openAparImport, downloadAparTemplate, dropAparImport, loadAparExcel: readAparImportFile, selectAparImportSheet, importAparColumn: importAparColumn, commitAparImport,
           view: viewInsp, exp: k => EXPORTS[k](), dashboardExport,
-          insSelect, insAreaSelect, insItemStatus, toggleUsageCondition, locationPreview, useLocation, saveInspection, inspect: inspectApar,
+          insSelect, insAreaSelect, insItemStatus, toggleUsageCondition, locationPreview, useLocation, useAparLocation, saveInspection, inspect: inspectApar,
           addAparPic, setAparPic, setAparInspectors, openAparFollowupDepartment, backAparFollowupDepartments, viewAparFinding, editAparFollowup, aparFollowupFiles, removeAparFollowupPhoto, saveAparFollowup, viewAparFollowupHistory,
           mapFilter: area => { ST.mapArea = area; pMap(); }, pgMap: pMap,
           dashFilter: () => { const s = $('#dS').value, e = $('#dE').value; if (!s || !e) return toast('Isi bulan mulai & selesai', 'err'); if (s > e) return toast('Bulan mulai tidak boleh melewati bulan selesai', 'err'); ST.dash = { s, e }; render(); },
